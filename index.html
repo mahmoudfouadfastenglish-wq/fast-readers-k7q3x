@@ -235,7 +235,7 @@ function read(s){
 }
 let slow=false,speaking=false,paused=false,gen=0;
 function stopSpeak(){gen++;speaking=false;paused=false;try{speechSynthesis.cancel()}catch(e){}document.querySelectorAll('#txt p.now').forEach(p=>p.classList.remove('now'))}
-const RATE={3:0.7,4:0.72,5:0.78,6:0.82,7:0.88,8:0.9,9:0.95,10:0.95};
+const RATE={3:0.62,4:0.64,5:0.7,6:0.74,7:0.8,8:0.82,9:0.86,10:0.86};
 const PREF=[/google us english/i,/google uk english female/i,/samantha/i,/microsoft (aria|jenny|libby|sonia)/i,/karen|serena|moira|tessa|daniel/i];
 let vIdx=-1;
 function enVoices(){return speechSynthesis.getVoices().filter(x=>/^en[-_](US|GB|AU|CA|IE|ZA)?/i.test(x.lang)&&!/compact|novelty|bad news|bubbles|cellos|whisper|zarvox|trinoids|albert|organ|jester|boing|bells|good news|superstar/i.test(x.name))}
