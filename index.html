@@ -226,7 +226,7 @@ function home(){
 }
 function read(s){
  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story"><h2>${s.e} ${esc(s.t)}</h2><div class="meta">Grade ${s.g}</div>
- <div class="tools"><button id="lis" class="speak">🔊 Listen</button><button id="spd">Speed: Normal</button><button id="m">A−</button><button id="pl">A+</button></div>
+ <div class="tools"><button id="lis" class="speak">🔊 Listen</button><button id="spd">Speed: Normal</button><button id="vc">Voice</button><button id="m">A−</button><button id="pl">A+</button></div>
  <div id="txt" style="--fs:${st.fs}px">${s.p.map(p=>`<p>${esc(p)}</p>`).join('')}</div>
  <button class="btn" id="go">Start the questions ✏️</button></div>`;
  $('#b').onclick=()=>{stopSpeak();home()};$('#go').onclick=()=>{stopSpeak();quiz(s)};setupSpeak(s);
@@ -235,11 +235,20 @@ function read(s){
 }
 let slow=false,speaking=false,paused=false,gen=0;
 function stopSpeak(){gen++;speaking=false;paused=false;try{speechSynthesis.cancel()}catch(e){}document.querySelectorAll('#txt p.now').forEach(p=>p.classList.remove('now'))}
-function pickVoice(){const v=speechSynthesis.getVoices().filter(x=>/^en/i.test(x.lang));return v.find(x=>/en[-_]GB/i.test(x.lang)&&/female|google|samantha|serena|kate|daniel/i.test(x.name))||v.find(x=>/en[-_](GB|US)/i.test(x.lang))||v[0]}
+const RATE={3:0.7,4:0.72,5:0.78,6:0.82,7:0.88,8:0.9,9:0.95,10:0.95};
+const PREF=[/google us english/i,/google uk english female/i,/samantha/i,/microsoft (aria|jenny|libby|sonia)/i,/karen|serena|moira|tessa|daniel/i];
+let vIdx=-1;
+function enVoices(){return speechSynthesis.getVoices().filter(x=>/^en[-_](US|GB|AU|CA|IE|ZA)?/i.test(x.lang)&&!/compact|novelty|bad news|bubbles|cellos|whisper|zarvox|trinoids|albert|organ|jester|boing|bells|good news|superstar/i.test(x.name))}
+function pickVoice(){const v=enVoices();if(!v.length)return null;if(vIdx>=0)return v[vIdx%v.length];for(const r of PREF){const f=v.find(x=>r.test(x.name));if(f)return f}return v.find(x=>/en[-_]US/i.test(x.lang))||v[0]}
 function setupSpeak(s){
- const lis=$('#lis'),spd=$('#spd');
- if(!('speechSynthesis' in window)){lis.style.display='none';spd.style.display='none';return}
- spd.onclick=()=>{slow=!slow;spd.textContent='Speed: '+(slow?'Slow 🐢':'Normal');if(speaking){stopSpeak();play()}};
+ const lis=$('#lis'),spd=$('#spd'),vc=$('#vc');
+ if(!('speechSynthesis' in window)){lis.style.display='none';spd.style.display='none';vc.style.display='none';return}
+ const base=RATE[s.g]||0.85;
+ const rate=()=>slow?base*0.8:base;
+ const lbl=()=>{const v=pickVoice();vc.textContent='Voice: '+(v?v.name.replace(/Microsoft |Google | - English.*|\(.*\)/g,'').trim().slice(0,12):'auto')};
+ speechSynthesis.onvoiceschanged=lbl;lbl();
+ spd.onclick=()=>{slow=!slow;spd.textContent='Speed: '+(slow?'Slow 🐢':'Normal');if(speaking){play()}};
+ vc.onclick=()=>{const n=enVoices().length;if(n>1){vIdx=(vIdx<0?0:vIdx+1)%n;lbl();if(speaking)play()}};
  function play(){
   stopSpeak();const my=gen;speaking=true;lis.textContent='⏸ Pause';
   const ps=[...document.querySelectorAll('#txt p')];let i=0;
@@ -247,9 +256,15 @@ function setupSpeak(s){
    if(my!==gen)return;
    if(i>=ps.length){speaking=false;lis.textContent='🔊 Listen again';ps.forEach(p=>p.classList.remove('now'));return}
    ps.forEach(p=>p.classList.remove('now'));ps[i].classList.add('now');ps[i].scrollIntoView({block:'center',behavior:'smooth'});
-   const u=new SpeechSynthesisUtterance(ps[i].textContent);u.lang='en-GB';const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}
-   u.rate=slow?0.75:0.95;u.pitch=1.05;u.onend=()=>{i++;next()};u.onerror=()=>{i++;next()};
-   speechSynthesis.speak(u);
+   const sents=ps[i].textContent.match(/[^.!?]+[.!?]+['"”’]*\s*|[^.!?]+$/g)||[ps[i].textContent];let k=0;
+   (function one(){
+    if(my!==gen)return;
+    if(k>=sents.length){i++;setTimeout(next,150);return}
+    const u=new SpeechSynthesisUtterance(sents[k].trim());const v=pickVoice();u.lang='en-US';if(v){u.voice=v;u.lang=v.lang}
+    u.rate=rate();u.pitch=s.g<=5?1.08:1;u.volume=1;
+    u.onend=()=>{k++;one()};u.onerror=()=>{k++;one()};
+    speechSynthesis.speak(u);
+   })();
   })();
  }
  lis.onclick=()=>{
