@@ -281,7 +281,7 @@ function read(s){
  <div class="tools"><button id="lis" class="speak">🔊 Listen</button><button id="spd">Speed: Normal</button><button id="vc">Voice</button><button id="m">A−</button><button id="pl">A+</button></div>
  <div id="txt" style="--fs:${st.fs}px">${s.p.map(p=>`<p>${esc(p)}</p>`).join('')}</div>
  <button class="btn" id="go">Start the questions ✏️</button></div>`;
- $('#b').onclick=()=>{stopSpeak();home()};$('#go').onclick=()=>{stopSpeak();quiz(s)};setupSpeak(s);
+ $('#b').onclick=()=>{stopSpeak();home()};if(PROG[key(s)])$('#go').textContent='Continue the questions ✏️';$('#go').onclick=()=>{stopSpeak();quiz(s)};setupSpeak(s);
  const fs=d=>{st.fs=Math.max(15,Math.min(28,st.fs+d));save();$('#txt').style.setProperty('--fs',st.fs+'px')};
  $('#m').onclick=()=>fs(-2);$('#pl').onclick=()=>fs(2);scrollTo(0,0);
 }
@@ -292,7 +292,7 @@ function listenView(s){
  <div class="tools"><button id="lis" class="speak">🔊 Play</button><button id="spd">Speed: Normal</button><button id="sh">👁 Show text</button></div>
  <div id="txt" style="--fs:${st.fs}px;display:none">${s.d.map(x=>`<p><b>${x[0]==='F'?'👩':'👦'}</b> ${esc(x[1])}</p>`).join('')}</div>
  <button class="btn" id="go">Start the questions ✏️</button></div>`;
- $('#b').onclick=()=>{stopSpeak();home()};$('#go').onclick=()=>{stopSpeak();quiz(s)};scrollTo(0,0);
+ $('#b').onclick=()=>{stopSpeak();home()};if(PROG[key(s)])$('#go').textContent='Continue the questions ✏️';$('#go').onclick=()=>{stopSpeak();quiz(s)};scrollTo(0,0);
  $('#sh').onclick=()=>{const t=$('#txt');const o=t.style.display==='none';t.style.display=o?'block':'none';$('#sh').textContent=o?'🙈 Hide text':'👁 Show text'};
  const lis=$('#lis'),spd=$('#spd');
  if(!('speechSynthesis' in window)){lis.style.display='none';spd.style.display='none';return}
@@ -358,30 +358,35 @@ function setupSpeak(s){
  };
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function quiz(s){
- const qs=s.q.map(q=>({q:q[0],o:shuffle(q[1].map((t,i)=>({t,c:i===q[2]})))}));
- let i=0,score=0;
+const PROG={};
+function quiz(s,fresh){
+ const k0=key(s);
+ if(fresh||!PROG[k0])PROG[k0]={qs:s.q.map(q=>({q:q[0],o:shuffle(q[1].map((t,i)=>({t,c:i===q[2]})))})),i:0,score:0,ans:[]};
+ const P=PROG[k0],qs=P.qs;
  (function show(){
-  const q=qs[i];
+  const i=P.i,q=qs[i];
   app.innerHTML=`<button class="back" id="b">← Story</button><div class="story"><div class="bar"><i style="width:${i/qs.length*100}%"></i></div>
   <div class="ar">السؤال ${i+1} من ${qs.length} · اختر الإجابة الصحيحة</div>
   <div class="q">${i+1}. ${esc(q.q)}</div>${q.o.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o.t)}</button>`).join('')}
   <button class="btn hide" id="nx">${i<qs.length-1?'Next →':'See my score ⭐'}</button></div>`;
   $('#b').onclick=()=>s.d?listenView(s):read(s);
+  const mark=(kk)=>{app.querySelectorAll('.opt').forEach((x,k)=>{x.disabled=true;if(q.o[k].c)x.classList.add('ok')});
+   if(!q.o[kk].c)app.querySelectorAll('.opt')[kk].classList.add('no');$('#nx').classList.remove('hide')};
+  if(P.ans[i]!==undefined)mark(P.ans[i]);
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
-   const o=q.o[+b.dataset.k];if(o.c)score++;
-   app.querySelectorAll('.opt').forEach((x,k)=>{x.disabled=true;if(q.o[k].c)x.classList.add('ok')});
-   if(!o.c)b.classList.add('no');$('#nx').classList.remove('hide');});
-  $('#nx').onclick=()=>{i++;i<qs.length?show():finish()};
+   if(P.ans[i]!==undefined)return;
+   const kk=+b.dataset.k;P.ans[i]=kk;if(q.o[kk].c)P.score++;mark(kk)});
+  $('#nx').onclick=()=>{P.i++;P.i<qs.length?show():finish()};
  })();
  function finish(){
+  const score=P.score;delete PROG[k0];
   const k=key(s);if(st.best[k]===undefined||score>st.best[k])st.best[k]=score;save();
   const n=starsFor(score),msg=score===4?'Perfect! Amazing reading!':score>=3?'Great job!':score>=2?'Good try! Read again and improve.':'Keep going! Read the story again.';
   const ar=score===4?'ممتاز!':score>=3?'عمل رائع!':score>=2?'محاولة جيدة، أعد القراءة':'استمر، أعد قراءة القصة';
   app.innerHTML=`<div class="story res"><div class="big">${n===3?'🏆':n>=1?'🌟':'📘'}</div><h2>${msg}</h2><div class="ar" style="text-align:center">${ar}</div>
   <div class="sc">${score} / ${qs.length}</div><div style="font-size:32px;color:#ffb300">${'★'.repeat(n)}${'☆'.repeat(3-n)}</div>
   <button class="btn" id="r">Try again 🔁</button><button class="btn alt" id="h">More stories</button></div>`;
-  $('#r').onclick=()=>quiz(s);$('#h').onclick=home;
+  $('#r').onclick=()=>quiz(s,true);$('#h').onclick=home;
  }
 }
 window.addEventListener('pagehide',stopSpeak);
