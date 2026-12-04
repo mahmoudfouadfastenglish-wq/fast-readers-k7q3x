@@ -250,6 +250,12 @@ window.STORIES = window.STORIES.concat([
 ]);
 </script>
 <script>
+window.LISTENS=[
+{g:3,t:"Shopping with Mum",e:"🛒",d:[["F","Sam, we are going to the shop. What do you need?"],["B","I need a new pencil case, Mum. My old one is broken."],["F","What colour do you want? Red, blue or green?"],["B","Blue, please. I like blue."],["F","OK. Do you need anything else?"],["B","Yes. I need two notebooks and a ruler."],["F","Good. Not Friday and not Sunday. Let's go on Saturday morning."],["B","Great! Can we buy an ice cream after?"],["F","Yes, we can. Chocolate, vanilla or strawberry?"],["B","Vanilla, please! Thank you, Mum."]],
+ q:[["What is broken?",["His pencil case","His ruler","His notebook"],0],["What colour does Sam want?",["Red","Blue","Green"],1],["When do they go to the shop?",["Friday","Sunday","Saturday"],2],["Which ice cream does Sam want?",["Chocolate","Strawberry","Vanilla"],2]]}
+];
+</script>
+<script>
 const $=s=>document.querySelector(s),app=$('#app');
 let st=JSON.parse(localStorage.getItem('fr_v1')||'{"best":{},"grade":3,"fs":19}');
 const save=()=>localStorage.setItem('fr_v1',JSON.stringify(st));
@@ -259,12 +265,15 @@ const COL=['#d9ccff','#bff0e6','#ffe2a8','#ffd0df','#cfe6ff'];
 const total=()=>Object.values(st.best).reduce((a,n)=>a+starsFor(n),0);
 const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function home(){
- const list=STORIES.filter(s=>s.g===st.grade);
+ const tab=st.tab||'read';const list=(tab==='listen'?LISTENS:STORIES).filter(s=>s.g===st.grade);
  app.innerHTML=`<div class="hello"><b>Hi, Reader! 👋<br><small style="font-weight:400;color:#5b6b7e">Choose your grade</small></b><span class="stars">⭐ ${total()}</span></div>
  <div class="grades">${[3,4,5,6,7,8,9,10].map(g=>`<button class="chip ${g===st.grade?'on':''}" data-g="${g}">Grade ${g}</button>`).join('')}</div>
- ${list.map(s=>{const b=st.best[key(s)];return `<div class="card" style="--c:${COL[s.g%COL.length]}" data-k="${esc(key(s))}"><div class="emo">${s.e}</div><div><h3>${esc(s.t)}</h3><small>${s.p.join(' ').split(' ').length} words · Grade ${s.g}</small></div><div class="done">${b===undefined?'New':`<span class="badge">${'★'.repeat(starsFor(b))||'☆'}</span>${b}/4`}</div></div>`}).join('')}`;
- app.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{st.grade=+c.dataset.g;save();home()});
- app.querySelectorAll('.card').forEach(c=>c.onclick=()=>read(STORIES.find(s=>key(s)===c.dataset.k)));
+ <div class="grades"><button class="chip ${tab==='read'?'on':''}" data-t="read">📖 Reading</button><button class="chip ${tab==='listen'?'on':''}" data-t="listen">🎧 Listening</button></div>
+ ${list.length?'':'<div class="story" style="text-align:center">Listening texts for this grade are coming soon 🎧</div>'}
+ ${list.map(s=>{const b=st.best[key(s)];return `<div class="card" style="--c:${COL[s.g%COL.length]}" data-k="${esc(key(s))}"><div class="emo">${s.e}</div><div><h3>${esc(s.t)}</h3><small>${s.d?'🎧 Listening · '+s.q.length+' questions':s.p.join(' ').split(' ').length+' words'} · Grade ${s.g}</small></div><div class="done">${b===undefined?'New':`<span class="badge">${'★'.repeat(starsFor(b))||'☆'}</span>${b}/4`}</div></div>`}).join('')}`;
+ app.querySelectorAll('.chip[data-g]').forEach(c=>c.onclick=()=>{st.grade=+c.dataset.g;save();home()});
+ app.querySelectorAll('.chip[data-t]').forEach(c=>c.onclick=()=>{st.tab=c.dataset.t;save();home()});
+ app.querySelectorAll('.card').forEach(c=>c.onclick=()=>{const s=list.find(s=>key(s)===c.dataset.k);s.d?listenView(s):read(s)});
  scrollTo(0,0);
 }
 function read(s){
@@ -275,6 +284,38 @@ function read(s){
  $('#b').onclick=()=>{stopSpeak();home()};$('#go').onclick=()=>{stopSpeak();quiz(s)};setupSpeak(s);
  const fs=d=>{st.fs=Math.max(15,Math.min(28,st.fs+d));save();$('#txt').style.setProperty('--fs',st.fs+'px')};
  $('#m').onclick=()=>fs(-2);$('#pl').onclick=()=>fs(2);scrollTo(0,0);
+}
+
+function listenView(s){
+ app.innerHTML=`<button class="back" id="b">← Back</button><div class="story"><h2>${s.e} ${esc(s.t)}</h2><div class="meta">🎧 Listening · Grade ${s.g}</div>
+ <div class="ar">استمع ثم أجب عن الأسئلة · Listen, then answer the questions</div>
+ <div class="tools"><button id="lis" class="speak">🔊 Play</button><button id="spd">Speed: Normal</button><button id="sh">👁 Show text</button></div>
+ <div id="txt" style="--fs:${st.fs}px;display:none">${s.d.map(x=>`<p><b>${x[0]==='F'?'👩':'👦'}</b> ${esc(x[1])}</p>`).join('')}</div>
+ <button class="btn" id="go">Start the questions ✏️</button></div>`;
+ $('#b').onclick=()=>{stopSpeak();home()};$('#go').onclick=()=>{stopSpeak();quiz(s)};scrollTo(0,0);
+ $('#sh').onclick=()=>{const t=$('#txt');const o=t.style.display==='none';t.style.display=o?'block':'none';$('#sh').textContent=o?'🙈 Hide text':'👁 Show text'};
+ const lis=$('#lis'),spd=$('#spd');
+ if(!('speechSynthesis' in window)){lis.style.display='none';spd.style.display='none';return}
+ const base=RATE[s.g]||0.85;
+ spd.onclick=()=>{slow=!slow;spd.textContent='Speed: '+(slow?'Slow 🐢':'Normal');if(speaking)play()};
+ const FEM=/female|samantha|karen|serena|moira|tessa|aria|jenny|libby|sonia|zira|susan|victoria|fiona|google us english|google uk english female/i;
+ const MAL=/male|daniel|alex|fred|david|mark|guy|ryan|george|james|google uk english male/i;
+ function voiceFor(r){const v=enVoices();if(!v.length)return null;const re=r==='F'?FEM:MAL;const f=v.find(x=>re.test(x.name)&&!(r==='M'&&/female/i.test(x.name)));return f||pickVoice()}
+ function play(){
+  stopSpeak();const my=gen;speaking=true;lis.textContent='⏸ Pause';let i=0;
+  (function next(){
+   if(my!==gen)return;
+   if(i>=s.d.length){speaking=false;lis.textContent='🔊 Play again';return}
+   const x=s.d[i];const u=new SpeechSynthesisUtterance(x[1]);const v=voiceFor(x[0]);u.lang='en-US';if(v){u.voice=v;u.lang=v.lang}
+   u.rate=slow?base*0.8:base;u.pitch=x[0]==='F'?1.05:(v&&v===voiceFor('F')?1.45:1.0);u.volume=1;
+   u.onend=()=>{i++;setTimeout(next,750)};u.onerror=()=>{i++;next()};speechSynthesis.speak(u);
+  })();
+ }
+ lis.onclick=()=>{
+  if(speaking&&!paused){speechSynthesis.pause();paused=true;lis.textContent='▶ Resume';return}
+  if(speaking&&paused){speechSynthesis.resume();paused=false;lis.textContent='⏸ Pause';return}
+  play();
+ };
 }
 let slow=false,speaking=false,paused=false,gen=0;
 function stopSpeak(){gen++;speaking=false;paused=false;try{speechSynthesis.cancel()}catch(e){}document.querySelectorAll('#txt p.now').forEach(p=>p.classList.remove('now'))}
@@ -326,7 +367,7 @@ function quiz(s){
   <div class="ar">السؤال ${i+1} من ${qs.length} · اختر الإجابة الصحيحة</div>
   <div class="q">${i+1}. ${esc(q.q)}</div>${q.o.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o.t)}</button>`).join('')}
   <button class="btn hide" id="nx">${i<qs.length-1?'Next →':'See my score ⭐'}</button></div>`;
-  $('#b').onclick=()=>read(s);
+  $('#b').onclick=()=>s.d?listenView(s):read(s);
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
    const o=q.o[+b.dataset.k];if(o.c)score++;
    app.querySelectorAll('.opt').forEach((x,k)=>{x.disabled=true;if(q.o[k].c)x.classList.add('ok')});
