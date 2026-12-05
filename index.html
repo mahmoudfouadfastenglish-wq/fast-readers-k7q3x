@@ -31,7 +31,7 @@ main{max-width:720px;margin:0 auto;padding:14px 14px 4px}
 .story{background:#fff;border-radius:26px;padding:20px;border:3px solid #d9ccff;box-shadow:0 6px 0 #d9ccff}
 .story h2{margin:0 0 4px;color:var(--p)}.story .meta{color:#6d5f8f;font-size:14px;margin-bottom:12px}
 .story p{font-size:var(--fs,19px);margin:0 0 14px}
-.tools{display:flex;gap:8px;margin:6px 0 12px}.tools button{border:2px solid #d9ccff;background:#fff;border-radius:12px;padding:6px 14px;font-size:16px;font-weight:700;cursor:pointer;color:var(--p)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.tools button{border:2px solid #d9ccff;background:#fff;border-radius:12px;padding:6px 14px;font-size:16px;font-weight:700;cursor:pointer;color:var(--p)}
 .btn{display:block;width:100%;background:var(--sun);color:#4a3200;border:0;border-radius:18px;padding:15px;font-size:19px;font-weight:900;cursor:pointer;margin-top:12px;box-shadow:0 5px 0 #d19f00}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #d19f00}
 .btn.alt{background:#ece4ff;color:var(--p);box-shadow:0 5px 0 #c9b8f5}
@@ -283,13 +283,14 @@ let TFS={};try{TFS=JSON.parse(localStorage.getItem('fr_tf_v2')||'{}')}catch(e){}
 const saveTF=()=>{try{localStorage.setItem('fr_tf_v2',JSON.stringify(TFS))}catch(e){}};
 const tfStat=g=>{const q=TFQ[g]||[],a=TFS[g]||{};let n=0,c=0;q.forEach((x,i)=>{if(a[i]!==undefined){n++;if(a[i]===x[1])c++}});return{n,c,t:q.length}};
 const tfPts=()=>Object.keys(TFQ).reduce((s,g)=>s+tfStat(g).c,0);
+const SHOW_LISTEN=false; /* set true to bring the Listening tab back */
 const total=()=>Object.values(st.best).reduce((a,n)=>a+starsFor(n),0)+tfPts();
 const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function home(){
- const tab=st.tab||'read';const list=tab==='tf'?[]:(tab==='listen'?LISTENS:STORIES).filter(s=>s.g===st.grade);
+ const tab=(st.tab==='listen'&&!SHOW_LISTEN)?'read':(st.tab||'read');const list=tab==='tf'?[]:(tab==='listen'?LISTENS:STORIES).filter(s=>s.g===st.grade);
  app.innerHTML=`<div class="hello"><b>Hi, Reader! 👋<br><small style="font-weight:400;color:#5b6b7e">Choose your grade</small></b><span class="stars">⭐ ${total()}</span></div>
  <div class="grades">${[3,4,5,6,7,8,9,10].map(g=>`<button class="chip ${g===st.grade?'on':''}" data-g="${g}">Grade ${g}</button>`).join('')}</div>
- <div class="grades"><button class="chip ${tab==='read'?'on':''}" data-t="read">📖 Reading</button><button class="chip ${tab==='listen'?'on':''}" data-t="listen">🎧 Listening</button><button class="chip ${tab==='tf'?'on':''}" data-t="tf">✅ True/False</button></div>
+ <div class="grades"><button class="chip ${tab==='read'?'on':''}" data-t="read">📖 Reading</button>${SHOW_LISTEN?`<button class="chip ${tab==='listen'?'on':''}" data-t="listen">🎧 Listening</button>`:''}<button class="chip ${tab==='tf'?'on':''}" data-t="tf">✅ True/False</button></div>
  ${list.length||tab==='tf'?'':'<div class="story" style="text-align:center">Listening texts for this grade are coming soon 🎧</div>'}
  ${tab==='tf'?(()=>{const s=tfStat(st.grade);return `<div class="tfcard" id="tfgo"><div class="emo" style="background:#14305c">✅</div><div><h3>True or False? · Grade ${st.grade}</h3><small>${s.t} quick sentences · ${s.n}/${s.t} answered · ${s.c} correct</small><small>Each correct answer = +1 ⭐ point</small></div></div>`})():''}
  ${list.map(s=>{const b=st.best[key(s)];return `<div class="card" style="--c:${COL[s.g%COL.length]}" data-k="${esc(key(s))}"><div class="emo">${s.e}</div><div><h3>${esc(s.t)}</h3><small>${s.d?'🎧 Listening · '+s.q.length+' questions':s.p.join(' ').split(' ').length+' words'} · Grade ${s.g}</small></div><div class="done">${b===undefined?'New':`<span class="badge">${'★'.repeat(starsFor(b))||'☆'}</span>${b}/4`}</div></div>`}).join('')}`;
@@ -390,8 +391,9 @@ function listenView(s){
   play();
  };
 }
-let slow=false,speaking=false,paused=false,gen=0;
-function stopSpeak(){gen++;speaking=false;paused=false;try{speechSynthesis.cancel()}catch(e){}document.querySelectorAll('#txt p.now').forEach(p=>p.classList.remove('now'))}
+let slow=false,speaking=false,paused=false,gen=0,AU=null;
+const AUID=(()=>{const c={},m=new Map();STORIES.forEach(s=>{c[s.g]=(c[s.g]||0)+1;m.set(s,'read-g'+s.g+'-s'+c[s.g])});return m})();
+function stopSpeak(){if(AU){AU.onerror=null;AU.onended=null;try{AU.pause()}catch(e){}AU=null}gen++;speaking=false;paused=false;try{speechSynthesis.cancel()}catch(e){}document.querySelectorAll('#txt p.now').forEach(p=>p.classList.remove('now'))}
 const RATE={3:0.50,4:0.52,5:0.57,6:0.60,7:0.65,8:0.67,9:0.70,10:0.70};
 const PREF=[/google us english/i,/google uk english female/i,/samantha/i,/microsoft (aria|jenny|libby|sonia)/i,/karen|serena|moira|tessa|daniel/i];
 let vIdx=-1;
@@ -402,12 +404,24 @@ function setupSpeak(s){
  if(!('speechSynthesis' in window)){lis.style.display='none';spd.style.display='none';vc.style.display='none';return}
  const base=RATE[s.g]||0.85;
  const rate=()=>slow?base*0.8:base;
+ if(AUID.get(s))vc.style.display='none';
  const lbl=()=>{const v=pickVoice();vc.textContent='Voice: '+(v?v.name.replace(/Microsoft |Google | - English.*|\(.*\)/g,'').trim().slice(0,12):'auto')};
  speechSynthesis.onvoiceschanged=lbl;lbl();
- spd.onclick=()=>{slow=!slow;spd.textContent='Speed: '+(slow?'Slow 🐢':'Normal');if(speaking){play()}};
+ spd.onclick=()=>{slow=!slow;spd.textContent='Speed: '+(slow?'Slow 🐢':'Normal');if(AU){AU.playbackRate=slow?0.8:1}else if(speaking){play()}};
  vc.onclick=()=>{const n=enVoices().length;if(n>1){vIdx=(vIdx<0?0:vIdx+1)%n;lbl();if(speaking)play()}};
+ function playAudio(url,my){
+  const a=new Audio(url);AU=a;a.preservesPitch=true;a.playbackRate=slow?0.8:1;speaking=true;paused=false;lis.textContent='⏸ Pause';
+  a.onended=()=>{speaking=false;paused=false;AU=null;lis.textContent='🔊 Listen again'};
+  a.onerror=()=>{if(my!==gen)return;AU=null;ttsPlay()};
+  const p=a.play();if(p&&p.catch)p.catch(()=>{if(my===gen&&AU===a){AU=null;ttsPlay()}});
+ }
  function play(){
-  stopSpeak();const my=gen;speaking=true;lis.textContent='⏸ Pause';
+  stopSpeak();const my=gen;const id=AUID.get(s);
+  if(id){playAudio('audio/'+id+'.mp3?v=1',my);return}
+  ttsPlay();
+ }
+ function ttsPlay(){
+  stopSpeak();const my=gen;speaking=true;lis.textContent='⏸ Pause';vc.style.display='';lbl();
   const ps=[...document.querySelectorAll('#txt p')];let i=0;
   (function next(){
    if(my!==gen)return;
@@ -425,6 +439,7 @@ function setupSpeak(s){
   })();
  }
  lis.onclick=()=>{
+  if(AU){if(!paused){AU.pause();paused=true;lis.textContent='▶ Resume'}else{AU.play();paused=false;lis.textContent='⏸ Pause'}return}
   if(speaking&&!paused){speechSynthesis.pause();paused=true;lis.textContent='▶ Resume';return}
   if(speaking&&paused){speechSynthesis.resume();paused=false;lis.textContent='⏸ Pause';return}
   play();
