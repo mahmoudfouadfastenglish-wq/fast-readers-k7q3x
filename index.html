@@ -352,7 +352,7 @@ function tfEnd(g){
 }
 function read(s){
  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story"><h2>${s.e} ${esc(s.t)}</h2><div class="meta">Grade ${s.g}</div>
- <div class="tools"><button id="lis" class="speak">🔊 Listen</button><button id="spd">Speed: Normal</button><button id="vc">Voice</button><button id="m">A−</button><button id="pl">A+</button></div>
+ <div class="tools"><button id="lis" class="speak">🔊 Listen</button><button id="spd">Speed: Normal</button><button id="vw">Voice: 👨 Man</button><button id="vc">Voice</button><button id="m">A−</button><button id="pl">A+</button></div>
  <div id="txt" style="--fs:${st.fs}px">${s.p.map(p=>`<p>${esc(p)}</p>`).join('')}</div>
  <button class="btn" id="go">Start the questions ✏️</button></div>`;
  $('#b').onclick=()=>{stopSpeak();home()};if(PROG[key(s)])$('#go').textContent='Continue the questions ✏️';$('#go').onclick=()=>{stopSpeak();quiz(s)};setupSpeak(s);
@@ -400,24 +400,26 @@ let vIdx=-1;
 function enVoices(){return speechSynthesis.getVoices().filter(x=>/^en[-_](US|GB|AU|CA|IE|ZA)?/i.test(x.lang)&&!/compact|novelty|bad news|bubbles|cellos|whisper|zarvox|trinoids|albert|organ|jester|boing|bells|good news|superstar/i.test(x.name))}
 function pickVoice(){const v=enVoices();if(!v.length)return null;if(vIdx>=0)return v[vIdx%v.length];for(const r of PREF){const f=v.find(x=>r.test(x.name));if(f)return f}return v.find(x=>/en[-_]US/i.test(x.lang))||v[0]}
 function setupSpeak(s){
- const lis=$('#lis'),spd=$('#spd'),vc=$('#vc');
- if(!('speechSynthesis' in window)){lis.style.display='none';spd.style.display='none';vc.style.display='none';return}
+ const lis=$('#lis'),spd=$('#spd'),vc=$('#vc'),vw=$('#vw');
+ if(!('speechSynthesis' in window)){lis.style.display='none';spd.style.display='none';vc.style.display='none';if(vw)vw.style.display='none';return}
  const base=RATE[s.g]||0.85;
  const rate=()=>slow?base*0.8:base;
  if(AUID.get(s))vc.style.display='none';
+ if(vw){if(!AUID.get(s)){vw.style.display='none'}else{const wl=()=>{vw.textContent='Voice: '+(st.voice==='F'?'👩 Woman':'👨 Man')};wl();vw.onclick=()=>{st.voice=st.voice==='F'?'M':'F';save();wl();if(speaking||AU)play()};}}
  const lbl=()=>{const v=pickVoice();vc.textContent='Voice: '+(v?v.name.replace(/Microsoft |Google | - English.*|\(.*\)/g,'').trim().slice(0,12):'auto')};
  speechSynthesis.onvoiceschanged=lbl;lbl();
  spd.onclick=()=>{slow=!slow;spd.textContent='Speed: '+(slow?'Slow 🐢':'Normal');if(AU){AU.playbackRate=slow?0.8:1}else if(speaking){play()}};
  vc.onclick=()=>{const n=enVoices().length;if(n>1){vIdx=(vIdx<0?0:vIdx+1)%n;lbl();if(speaking)play()}};
- function playAudio(url,my){
+ function playAudio(url,my,fb){
   const a=new Audio(url);AU=a;a.preservesPitch=true;a.playbackRate=slow?0.8:1;speaking=true;paused=false;lis.textContent='⏸ Pause';
   a.onended=()=>{speaking=false;paused=false;AU=null;lis.textContent='🔊 Listen again'};
-  a.onerror=()=>{if(my!==gen)return;AU=null;ttsPlay()};
-  const p=a.play();if(p&&p.catch)p.catch(()=>{if(my===gen&&AU===a){AU=null;ttsPlay()}});
+  const miss=()=>{if(my!==gen)return;AU=null;if(fb){playAudio(fb,my)}else{ttsPlay()}};
+  a.onerror=miss;
+  const p=a.play();if(p&&p.catch)p.catch(()=>{if(my===gen&&AU===a)miss()});
  }
  function play(){
   stopSpeak();const my=gen;const id=AUID.get(s);
-  if(id){playAudio('audio/'+id+'.mp3?v=1',my);return}
+  if(id){const m='audio/'+id+'.mp3?v=1';if(st.voice==='F'){playAudio('audio/f-'+id+'.mp3?v=1',my,m)}else{playAudio(m,my)}return}
   ttsPlay();
  }
  function ttsPlay(){
@@ -483,3 +485,4 @@ window.addEventListener('pagehide',stopSpeak);
 home();
 
 </script></body></html>
+
