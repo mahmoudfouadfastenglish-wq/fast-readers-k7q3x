@@ -6,6 +6,7 @@ let st=JSON.parse(localStorage.getItem(KEY)||'null')||{grade:3,tab:'read',voice:
 if(!st.best)st.best={}; if(!st.voice)st.voice='M'; if(!st.fs)st.fs=19; if(!st.seen)st.seen={};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const byGrade=g=>S.filter(x=>x.g===g);
 const idOf=(()=>{const c={},m=new Map();S.forEach(s=>{c[s.g]=(c[s.g]||0)+1;m.set(s,'read-g'+s.g+'-s'+c[s.g])});return m})();
 const keyOf=s=>s.g+'|'+s.t;
 const starsFor=n=>n>=6?3:n>=5?2:n>=3?1:0;
