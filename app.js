@@ -7,8 +7,153 @@ if(!st.best)st.best={}; if(!st.voice)st.voice='M'; if(!st.fs||st.fs===19)st.fs=2
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const byGrade=g=>S.filter(x=>x.g===g);
-/* Grade label in one place: rename here only if Grades become Levels later */
-const GRADE=g=>'Grade '+g;
+/* Levels (approved 2026-12-13): label + approximate age in one place */
+const GRADE=g=>'Level '+g;
+const AGE={1:'حوالي 6 سنوات',2:'حوالي 7–8 سنوات',3:'حوالي 9 سنوات',4:'حوالي 10 سنوات',5:'حوالي 11 سنة',6:'حوالي 12 سنة',7:'حوالي 13 سنة',8:'حوالي 14 سنة',9:'حوالي 15 سنة',10:'حوالي 16 سنة',11:'حوالي 16 سنة',12:'17+ سنة'};
+/* ===== Levels 1-2 (Jolly Phonics) and 11-12 (advanced) — original content ===== */
+const NEW_STORIES=[
+{g:1,t:"Sounds: s a t i p n",e:"🔤",tts:1,ph:[["s","sun"],["a","ant"],["t","top"],["i","ink"],["p","pan"],["n","net"]],
+p:["Listen and say the sounds. s is for sun. a is for ant. t is for top.",
+"i is for ink. p is for pan. n is for net.",
+"Now blend the sounds. s-a-t, sat. p-i-n, pin. t-a-p, tap. n-a-p, nap.",
+"Sam sat on a mat. Pat had a pin. Tap, tap, tap!"],
+q:[["Which word starts with the sound s?",["sun","top","net"],0,"Sun begins with the s sound.","s is for sun."],
+["Which word starts with the sound a?",["pan","ant","ink"],1,"Ant begins with the a sound.","a is for ant."],
+["Blend the sounds: p-i-n. What is the word?",["pan","pin","nap"],1,"p-i-n blends to pin.","p-i-n, pin."],
+["Blend the sounds: s-a-t. What is the word?",["sat","tap","sit"],0,"s-a-t blends to sat.","s-a-t, sat."],
+["Who sat on a mat?",["Pat","Sam","Tom"],1,"The text says Sam sat on a mat.","Sam sat on a mat."],
+["What did Pat have?",["a net","a top","a pin"],2,"Pat had a pin.","Pat had a pin."]]},
+{g:1,t:"Sounds: c k e h r m d",e:"🐱",tts:1,ph:[["c","cat"],["k","kit"],["e","egg"],["h","hen"],["r","red"],["m","map"],["d","dog"]],
+p:["Listen and say the sounds. c is for cat. k is for kit. e is for egg.",
+"h is for hen. r is for red. m is for map. d is for dog.",
+"Blend the sounds. c-a-t, cat. h-e-n, hen. r-e-d, red. m-a-p, map.",
+"The red hen ran. The cat hid in a box. The dog had a map."],
+q:[["Which word starts with the sound c?",["hen","cat","egg"],1,"Cat begins with the c sound.","c is for cat."],
+["Which word starts with the sound h?",["hen","red","dog"],0,"Hen begins with the h sound.","h is for hen."],
+["Blend the sounds: c-a-t. What is the word?",["kit","cat","map"],1,"c-a-t blends to cat.","c-a-t, cat."],
+["Blend the sounds: r-e-d. What is the word?",["hen","red","dog"],1,"r-e-d blends to red.","r-e-d, red."],
+["What colour was the hen?",["red","black","white"],0,"The hen was red.","The red hen ran."],
+["Where did the cat hide?",["in a box","on a map","in a kit"],0,"The cat hid in a box.","The cat hid in a box."]]},
+{g:1,t:"Sam and the Cat",e:"🐈",tts:1,ph:[["s","Sam"],["c","cat"],["m","milk"],["f","fish"],["b","bed"]],
+p:["Sam has a cat. The cat is fat and black.",
+"The cat sat on a mat. Sam gave the cat some milk.",
+"The cat ran to the bed. Sam ran to the bed too.",
+"Sam and the cat had a nap. What a happy cat!"],
+q:[["What pet does Sam have?",["a dog","a cat","a hen"],1,"Sam has a cat.","Sam has a cat."],
+["What colour is the cat?",["red","white","black"],2,"The cat is black.","The cat is fat and black."],
+["Where did the cat sit?",["on a mat","on a bed","in a box"],0,"The cat sat on a mat.","The cat sat on a mat."],
+["What did Sam give the cat?",["a fish","some milk","an egg"],1,"Sam gave the cat some milk.","Sam gave the cat some milk."],
+["Where did the cat run?",["to the mat","to the bed","to the box"],1,"The cat ran to the bed.","The cat ran to the bed."],
+["How does the cat feel at the end?",["sad","happy","angry"],1,"The story ends with a happy cat.","What a happy cat!"]]},
+{g:2,t:"Sounds: sh ch th",e:"🚢",tts:1,ph:[["sh","ship"],["sh","shop"],["ch","chin"],["ch","chip"],["th","thin"],["th","bath"]],
+p:["Two letters can make one sound. sh is in ship and shop. ch is in chin and chip.",
+"th is in thin and bath. Say the sounds slowly: sh, ch, th.",
+"A big ship went to the shop. A thin man had a chip.",
+"He had a bath, then he went to bed. Splash, splash, splash!"],
+q:[["Which word has the sh sound?",["chin","ship","bath"],1,"Ship starts with sh.","sh is in ship and shop."],
+["Which word has the ch sound?",["shop","thin","chip"],2,"Chip starts with ch.","ch is in chin and chip."],
+["Which word has the th sound?",["bath","ship","chin"],0,"Bath ends with th.","th is in thin and bath."],
+["Where did the big ship go?",["to bed","to the shop","to the bath"],1,"The ship went to the shop.","A big ship went to the shop."],
+["Who had a chip?",["a thin man","a fat cat","a big ship"],0,"A thin man had a chip.","A thin man had a chip."],
+["What did the man do before bed?",["He had a bath.","He went to a shop.","He ate a chip."],0,"He had a bath, then went to bed.","He had a bath, then he went to bed."]]},
+{g:2,t:"Sounds: ai ee oa",e:"🌧️",tts:1,ph:[["ai","rain"],["ai","train"],["ee","see"],["ee","tree"],["oa","boat"],["oa","coat"]],
+p:["Listen to the long vowel sounds. ai is in rain and train. ee is in see and tree.",
+"oa is in boat and coat. Say the sounds: ai, ee, oa.",
+"It began to rain. We ran to the train. I can see a green tree.",
+"Put on your coat. The boat is waiting for us!"],
+q:[["Which word has the ai sound?",["tree","rain","boat"],1,"Rain has the ai sound.","ai is in rain and train."],
+["Which word has the ee sound?",["coat","train","see"],2,"See has the ee sound.","ee is in see and tree."],
+["Which word has the oa sound?",["boat","rain","tree"],0,"Boat has the oa sound.","oa is in boat and coat."],
+["Why did they run to the train?",["It began to rain.","The boat was waiting.","They saw a tree."],0,"It began to rain, so they ran.","It began to rain. We ran to the train."],
+["What colour is the tree?",["red","green","black"],1,"The tree is green.","I can see a green tree."],
+["What must you put on?",["your coat","your hat","your shoes"],0,"Put on your coat.","Put on your coat."]]},
+{g:2,t:"The Fish Shop",e:"🐟",tts:1,ph:[["sh","fish"],["sh","shop"],["ch","lunch"],["th","three"]],
+p:["Tom went to the fish shop with his mum. The shop was near the beach.",
+"“Three fish, please,” said Mum. The man put the fish in a bag.",
+"At home, Tom helped Mum cook lunch. The fish smelled fresh and good.",
+"“This is the best lunch,” said Tom. Mum smiled and gave him a big hug."],
+q:[["Where did Tom go with his mum?",["to the beach","to the fish shop","to school"],1,"They went to the fish shop.","Tom went to the fish shop with his mum."],
+["Where was the shop?",["near the beach","near the school","in the town"],0,"The shop was near the beach.","The shop was near the beach."],
+["How many fish did Mum ask for?",["two","three","four"],1,"Mum asked for three fish.","Three fish, please"],
+["Where did the man put the fish?",["in a box","in a bag","in a boat"],1,"He put the fish in a bag.","The man put the fish in a bag."],
+["What did Tom help Mum cook?",["breakfast","dinner","lunch"],2,"They cooked lunch.","Tom helped Mum cook lunch."],
+["How did Mum feel at the end?",["happy","angry","tired"],0,"Mum smiled and hugged Tom, so she was happy.","Mum smiled and gave him a big hug."]]},
+{g:11,t:"The City That Planted Its Roofs",e:"🌆",tts:1,
+p:["When the summer heat in the coastal city became unbearable, the mayor did not order more air conditioners. Instead, she invited every school to plant a garden on its roof. Many residents laughed at first. Roofs, they said, were for water tanks and satellite dishes, not for tomatoes and herbs.",
+"Within a year, however, the change was visible from the harbour. Green patches covered the grey skyline, and the temperature inside the top-floor classrooms dropped by almost four degrees. Students measured the difference themselves and presented their data to the city council, which surprised even the engineers.",
+"The gardens produced more than shade. Families began exchanging seeds, elderly neighbours taught children how to save water, and a small market appeared where schools sold their extra vegetables. What began as an experiment in cooling became a lesson in cooperation.",
+"Not every roof succeeded. Some plants died in the salty wind, and one school gave up after its pipes leaked. Yet the mayor refused to call these failures. “A city that experiments,” she said, “is a city that is still learning.”"],
+q:[["Why did the mayor invite schools to plant roof gardens?",["To sell vegetables","To reduce the summer heat","To replace water tanks"],1,"The heat was unbearable, so she sought a cooling solution.","When the summer heat in the coastal city became unbearable, the mayor did not order more air conditioners."],
+["How did residents first react to the idea?",["They laughed at it","They demanded more gardens","They asked for engineers"],0,"Many residents laughed at first.","Many residents laughed at first."],
+["What evidence showed the gardens worked?",["The harbour became greener","Classrooms became cooler","Markets sold more food"],1,"Top-floor classrooms dropped by almost four degrees.","the temperature inside the top-floor classrooms dropped by almost four degrees"],
+["What can we infer about the students' role?",["They only watered plants","They acted as young researchers","They opposed the project"],1,"They measured data and presented it to the council.","Students measured the difference themselves and presented their data to the city council"],
+["Which statement best describes the gardens' wider effect?",["They divided neighbours","They encouraged cooperation","They replaced all markets"],1,"Seed exchange and teaching show cooperation.","What began as an experiment in cooling became a lesson in cooperation."],
+["What does the mayor's final comment suggest?",["Failure should be hidden","Experiments are wasteful","Learning matters more than perfection"],2,"She values learning over perfect success.","A city that experiments,” she said, “is a city that is still learning."]]},
+{g:11,t:"A Letter Never Sent",e:"✉️",tts:1,
+p:["In the drawer of his grandfather's desk, Yusuf found an envelope with no stamp. Inside was a letter written fifty years earlier, addressed to a brother who had moved abroad. The handwriting was careful, almost shy, as if the writer feared his own words.",
+"“I was angry when you left,” the letter began, “but anger is a poor reason to lose a brother.” It described the house, the old olive tree, and a wedding the brother had missed. Every sentence seemed to ask for forgiveness without ever using the word.",
+"Yusuf's grandfather, now eighty, stared at the envelope for a long time. “I wrote it the year your great-uncle died,” he said quietly. “By the time I found the courage to send it, there was no one left to receive it.”",
+"That evening, Yusuf telephoned his own sister, with whom he had not spoken for months over a trivial argument. He did not mention the letter. He simply said, “I was thinking of you today,” and listened to the surprise soften into laughter."],
+q:[["Where did Yusuf find the envelope?",["In a post office","In his grandfather's desk","Under an olive tree"],1,"It was in the desk drawer.","In the drawer of his grandfather's desk, Yusuf found an envelope with no stamp."],
+["Why was there no stamp on the envelope?",["It was never sent","It was too old","It was delivered by hand"],0,"The letter was written but never sent.","Inside was a letter written fifty years earlier"],
+["What was the writer really asking for?",["Money","Forgiveness","A visit"],1,"Every sentence asked for forgiveness indirectly.","Every sentence seemed to ask for forgiveness without ever using the word."],
+["Why did the grandfather not send the letter in time?",["He lost the address","He lacked courage until too late","His brother refused it"],1,"By the time he found courage, his brother had died.","By the time I found the courage to send it, there was no one left to receive it."],
+["What can we infer about Yusuf's argument with his sister?",["It was serious","It was unimportant","It was about money"],1,"The argument is described as trivial.","with whom he had not spoken for months over a trivial argument"],
+["What is the main theme of the story?",["Travel abroad","Reconcile before it is too late","Writing careful letters"],1,"The letter teaches Yusuf to reconnect now.","He simply said, “I was thinking of you today,”"]]},
+{g:11,t:"The Night Train",e:"🚆",tts:1,
+p:["The night train left the capital at midnight, carrying students, soldiers, and an old woman with a cage of pigeons. Layla, travelling alone for the first time, kept her ticket folded tightly in her hand, afraid of losing it.",
+"Across from her sat a retired teacher who noticed her nervousness. Instead of asking questions, he offered her dates and began telling stories about the towns they passed, each one darker and quieter than the last.",
+"By dawn, the train was crossing a plain covered in mist. Layla realised she had not checked her ticket for hours. The fear that had filled the carriage at midnight had quietly been replaced by curiosity about the journey ahead.",
+"When the train stopped at her station, the old teacher waved from the window. Layla waved back, understanding that courage sometimes arrives disguised as a stranger's kindness."],
+q:[["When did the train leave the capital?",["At dawn","At midnight","In the evening"],1,"It left at midnight.","The night train left the capital at midnight"],
+["Why did Layla hold her ticket tightly?",["She feared losing it","It was expensive","The teacher asked for it"],0,"She was afraid of losing it.","afraid of losing it"],
+["How did the retired teacher help Layla?",["He bought her ticket","He told her stories","He checked her ticket"],1,"He told stories about the towns.","he offered her dates and began telling stories about the towns they passed"],
+["What changed in Layla during the journey?",["Her fear became curiosity","She fell asleep","She lost her ticket"],0,"Fear was replaced by curiosity.","The fear that had filled the carriage at midnight had quietly been replaced by curiosity"],
+["What does the misty plain suggest?",["Danger ahead","A new beginning","The end of travel"],1,"Dawn and mist mark a fresh start.","By dawn, the train was crossing a plain covered in mist."],
+["What is the story's final message?",["Travel alone is dangerous","Kindness can give courage","Tickets are important"],1,"Courage arrived as a stranger's kindness.","courage sometimes arrives disguised as a stranger's kindness"]]},
+{g:12,t:"The Map Maker's Dilemma",e:"🗺️",tts:1,
+p:["For thirty years, cartographer Salim Al-Rashdi drew maps of a coastline that refused to stay still. Every spring, the river shifted its mouth, swallowing a field here and building a sandbank there. His maps were accurate for a season, then quietly became history.",
+"A young engineer from the capital arrived with satellite images and a confident smile. “Your maps are out of date before the ink dries,” she said. Salim nodded. “And yours,” he replied, “show the river as it was yesterday, but not as the fishermen know it.”",
+"She stayed for a month. Together they walked the banks at dawn, marking where the water ran deep and where old men remembered floods from their childhood. The satellite saw shapes; the fishermen remembered behaviour. Neither, alone, told the whole truth.",
+"The final map they produced together carried two dates and a note in the corner: “This river moves. Ask before you trust.” It was, the engineer admitted, the most honest map she had ever helped to draw."],
+q:[["Why did Salim's maps become inaccurate?",["He drew carelessly","The river kept changing","The ink faded"],1,"The river shifted every spring.","Every spring, the river shifted its mouth"],
+["What was the engineer's criticism?",["His maps were too detailed","His maps aged too quickly","His maps lacked colour"],1,"She said they were out of date before the ink dried.","Your maps are out of date before the ink dries"],
+["What did fishermen know that satellites did not?",["The river's behaviour","The river's shape","The river's name"],0,"Fishermen remembered behaviour, not just shapes.","The satellite saw shapes; the fishermen remembered behaviour."],
+["What can we infer about Salim's attitude?",["He rejected new technology","He valued both knowledge types","He wanted to retire"],1,"He worked with the engineer and combined knowledge.","Together they walked the banks at dawn"],
+["Why did the final map carry a warning note?",["The map was unfinished","The river changes, so caution is needed","The engineer distrusted Salim"],1,"The note warns that the river moves.","This river moves. Ask before you trust."],
+["What is the central idea of the text?",["Technology replaces experience","Honest knowledge admits its limits","Rivers cannot be mapped"],1,"The honest map admits the river moves.","the most honest map she had ever helped to draw"]]},
+{g:12,t:"What the River Remembers",e:"🏞️",tts:1,
+p:["Every village along the valley kept a different story about the flood of 1962. In one, the water rose to the mosque steps; in another, it carried away a wedding tent; in a third, an old woman claimed she had rowed to market in a wooden door.",
+"Historian Dr. Hana Qureshi spent three summers recording these accounts. Colleagues warned her that memory exaggerates. “Of course it does,” she replied. “That is precisely why it is valuable. Exaggeration shows us what people feared and what they were proud to survive.”",
+"When she compared the stories with rainfall records, a pattern emerged. Villages that had cooperated during the flood remembered heroes; villages that had quarrelled over relief supplies remembered villains. The water had been the same. The memory was not.",
+"Her book, published to quiet acclaim, ended with a sentence her students now quote: “A river remembers nothing. It is we who do the remembering, and we must choose how.”"],
+q:[["How did villages remember the flood?",["In exactly the same way","Each with a different story","Only through records"],1,"Every village kept a different story.","Every village along the valley kept a different story about the flood of 1962."],
+["Why did Dr. Qureshi value exaggerated memories?",["They are always accurate","They reveal fears and pride","They entertain readers"],1,"Exaggeration shows fear and pride in surviving.","Exaggeration shows us what people feared and what they were proud to survive."],
+["What pattern did she discover?",["Cooperation shaped heroic memories","Rainfall differed by village","Heroes lived near mosques"],0,"Cooperating villages remembered heroes.","Villages that had cooperated during the flood remembered heroes"],
+["What does “The water had been the same. The memory was not.” imply?",["Floods differ each year","People interpret events differently","Records are unreliable"],1,"Same event, different interpretations.","The water had been the same. The memory was not."],
+["What can we infer about Dr. Qureshi's method?",["She trusted only documents","She combined stories with records","She avoided villages"],1,"She compared stories with rainfall records.","When she compared the stories with rainfall records, a pattern emerged."],
+["What is the meaning of the final quotation?",["Rivers have memories","We are responsible for how we remember","History should be forgotten"],1,"We choose how to remember.","It is we who do the remembering, and we must choose how."]]},
+{g:12,t:"The Last Lighthouse Keeper",e:"🗼",tts:1,
+p:["When the lighthouse was automated, keeper Ibrahim was given a medal, a pension, and a final evening to climb the 112 steps he had climbed for four decades. Ships no longer needed his lamp; satellites guided them now, silent and precise.",
+"He polished the great lens one last time, although no one would check. Below, the town prepared a celebration. Ibrahim, however, kept looking at the horizon, where a small fishing boat was returning late, its engine coughing in the dusk.",
+"Automation, he reflected, was excellent at answers but poor at questions. It could tell a ship where it was, but not whether the crew was frightened, or whether an old man on the rocks still felt useful.",
+"That night, for the last time, he lit the lamp an hour early. The fishing boat blinked its lights twice in reply, an old signal meaning “we see you.” Ibrahim smiled. Some messages, he decided, were never really about navigation."],
+q:[["Why was Ibrahim's job ending?",["He was ill","The lighthouse was automated","Ships stopped sailing"],1,"The lighthouse was automated.","When the lighthouse was automated, keeper Ibrahim was given a medal"],
+["How long had Ibrahim worked at the lighthouse?",["Four years","Forty years","112 years"],1,"He climbed the steps for four decades.","the 112 steps he had climbed for four decades"],
+["Why did he polish the lens although no one would check?",["Habit and pride in his work","The town ordered it","The lens was broken"],0,"It shows pride and habit despite automation.","He polished the great lens one last time, although no one would check."],
+["What limitation of automation does Ibrahim identify?",["It is imprecise","It cannot understand human feelings","It is too expensive"],1,"It cannot tell if a crew is frightened.","It could tell a ship where it was, but not whether the crew was frightened"],
+["What did the boat's two blinks mean?",["Danger","We see you","Goodbye forever"],1,"The old signal meant “we see you.”","an old signal meaning “we see you.”"],
+["What is the story's deeper theme?",["Technology and human connection","Fishing at dusk","Climbing steps"],0,"It contrasts automation with human messages.","Some messages, he decided, were never really about navigation."]]}
+];
+NEW_STORIES.forEach(s=>S.push(s));
+const NEW_TFQ={
+1:[["The word sun starts with the s sound.",1],["The word cat starts with the h sound.",0],["Sam sat on a mat.",1],["Pat had a pin.",1],["The hen was red.",1],["The cat hid in a box.",1],["Sam gave the cat some milk.",1],["The cat is white.",0]],
+2:[["Ship has the sh sound.",1],["Chip has the th sound.",0],["Bath ends with the th sound.",1],["Rain has the ai sound.",1],["Boat has the ee sound.",0],["Tom went to the fish shop with his mum.",1],["Mum asked for three fish.",1],["The shop was near the school.",0]],
+11:[["The mayor ordered more air conditioners.",0],["Roof gardens cooled some classrooms.",1],["Students presented data to the city council.",1],["Every roof garden succeeded.",0],["Yusuf's grandfather sent the letter in time.",0],["The night train left at midnight.",1],["Layla travelled with her sister.",0],["A stranger's kindness can give courage.",1]],
+12:[["The river stayed in exactly the same place.",0],["Fishermen remembered the river's behaviour.",1],["The final map warned that the river moves.",1],["Every village remembered the flood in the same way.",0],["Dr. Qureshi compared stories with rainfall records.",1],["Ibrahim worked at the lighthouse for four decades.",1],["The lighthouse still needed a keeper every night.",0],["The boat's signal meant “we see you.”",1]]
+};
+Object.keys(NEW_TFQ).forEach(k=>{TFQ[k]=NEW_TFQ[k]});
+
 const readerName=i=>esc((PR.list[i]&&PR.list[i].name)||(i===PR.cur&&st.name)||('القارئ '+(i+1)));
 const idOf=(()=>{const c={},m=new Map();S.forEach(s=>{c[s.g]=(c[s.g]||0)+1;m.set(s,'read-g'+s.g+'-s'+c[s.g])});return m})();
 const keyOf=s=>s.g+'|'+s.t;
@@ -30,8 +175,8 @@ const saveDQ=()=>{try{localStorage.setItem(DQK,JSON.stringify(DQ))}catch(e){}};
 const dayStr=(o=0)=>{const d=new Date(Date.now()-(o||0)*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function dailyQs(g,day){
   const pool=[];byGrade(g).forEach(s=>s.q.forEach((q,k)=>pool.push({s,q,id:s.t+'|'+k})));
-  const r=rng(hash(day+'|'+g)),out=[],used=new Set(),usedS=new Set();let t=0;
-  while(out.length<5&&t++<600){const c=pool[(r()*pool.length)|0];if(used.has(c.id)||usedS.has(c.s.t))continue;used.add(c.id);usedS.add(c.s.t);out.push(c)}
+  const r=rng(hash(day+'|'+g)),out=[],used=new Set(),usedS=new Set();let t=0;const distinct=new Set(pool.map(c=>c.s.t)).size;
+  while(out.length<5&&t++<600){const c=pool[(r()*pool.length)|0];if(used.has(c.id)||(distinct>=5&&usedS.has(c.s.t)))continue;used.add(c.id);usedS.add(c.s.t);out.push(c)}
   return out.map(c=>({q:c.q,s:c.s,o:shuffle(c.q[1].map((x,i)=>({t:x,c:i===c.q[2]})),r)}));
 }
 const dailyInfo=g=>{const v=(DQ[dayStr()]||{})[g];return v===undefined?{done:false,score:0}:{done:true,score:v}};
@@ -50,10 +195,10 @@ function home(){
   const list=tab==='read'?byGrade(st.grade):[];
   const wi=weeklyInfo(st.grade), di=dailyInfo(st.grade);
   const profOpen=!!st.profOpen, chalOpen=!!st.chalOpen||tab!=='read';
-  app.innerHTML=`<div class="hello"><div><b>مرحباً أيها القارئ! 👋</b><br><small>${st.name?'أهلاً بعودتك، '+esc(st.name):'اختر صفك وابدأ القراءة'}</small></div><span class="stars" aria-label="نجومك">⭐ ${totalPts()}</span></div>
+  app.innerHTML=`<div class="hello"><div><b>مرحباً أيها القارئ! 👋</b><br><small>${st.name?'أهلاً بعودتك، '+esc(st.name):'اختر مستواك وابدأ القراءة'}</small></div><span class="stars" aria-label="نجومك">⭐ ${totalPts()}</span></div>
   <div class="togglebar"><span class="cur">👤 ${readerName(PR.cur)}</span><button type="button" class="tgl" id="profTgl" aria-expanded="${profOpen}" aria-controls="profPanel">تغيير القارئ <span class="chev" aria-hidden="true">▾</span></button></div>
   <div class="prof ${profOpen?'open':''}" id="profPanel" aria-label="ملفات القرّاء">${[0,1,2,3].map(i=>`<button data-pr="${i}" class="${i===PR.cur?'on':''}" aria-pressed="${i===PR.cur}">${i===PR.cur?'✓ ':''}${readerName(i)}</button>`).join('')}</div>
-  <div class="rowscroll grades" role="group" aria-label="اختر الصف">${[3,4,5,6,7,8,9,10].map(g=>`<button class="chip ${g===st.grade?'on':''}" data-g="${g}" aria-pressed="${g===st.grade}"><span dir="ltr">${GRADE(g)}</span></button>`).join('')}</div>
+  <div class="rowscroll grades" role="group" aria-label="اختر المستوى">${[1,2,3,4,5,6,7,8,9,10,11,12].map(g=>`<button class="chip lvl ${g===st.grade?'on':''}" data-g="${g}" aria-pressed="${g===st.grade}"><span dir="ltr">${GRADE(g)}</span><small>${AGE[g]}</small></button>`).join('')}</div>
   <div class="rowscroll actrow">
     <button class="chip ${tab==='read'?'on':''}" data-t="read">📖 القصص</button>
     <button type="button" class="tgl" id="chalTgl" aria-expanded="${chalOpen}" aria-controls="chalPanel">🏅 تحديات <span class="chev" aria-hidden="true">▾</span></button>
@@ -177,6 +322,7 @@ function read(s){
     <button id="vw">الصوت: ${st.voice==='F'?'👩 امرأة':'👨 رجل'}</button>
     <button id="m">A−</button><button id="pl">A+</button><button id="ws">🖨 ورقة عمل</button>
   </div>
+  ${s.ph?`<div class="phrow" dir="ltr">${s.ph.map(x=>`<button type="button" class="phbtn" data-ph="${esc(x[0])}" data-pw="${esc(x[1])}"><b>${esc(x[0])}</b><small>${esc(x[1])} 🔊</small></button>`).join('')}</div><div class="meta">اضغط الصوت لسماعه مع الكلمة</div>`:''}
   <div id="txt" style="--fs:${st.fs}px">${html}</div>
   <button class="btn" id="go">${PROG[keyOf(s)]?'تابع الأسئلة ✏️':'ابدأ الأسئلة ✏️'}</button></div>`;
   curSpans=[...app.querySelectorAll('#txt .w')];
@@ -192,6 +338,7 @@ function read(s){
   $('#go').onclick=()=>{stopAudio();quiz(s)};
   $('#ws').onclick=()=>worksheet(s);
   app.querySelectorAll('#txt .w').forEach(sp=>sp.onclick=()=>sayWord(s,sp));
+  app.querySelectorAll('.phbtn').forEach(b=>b.onclick=()=>{stopAudio();const u=new SpeechSynthesisUtterance(b.dataset.ph+'. '+b.dataset.pw+'. '+b.dataset.pw);u.lang='en-GB';u.rate=0.7;speechSynthesis.speak(u)});
   loadTimings();
   scrollTo(0,0);
 }
@@ -210,7 +357,7 @@ function worksheet(s){
 function timingsFor(s){ if(!TIM)return null; const id=idOf.get(s); const v=st.voice==='F'?'F':'M'; return (TIM[v]&&TIM[v][id])||null }
 
 async function playAudio(s){
-  stopAudio(); const id=idOf.get(s); if(!id)return;
+  stopAudio(); if(s.tts){ttsRead(s);return} const id=idOf.get(s); if(!id)return;
   const url=await srcFor(id);
   const a=new Audio(url); AU=a; a.preservesPitch=true; a.playbackRate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;
   const lis=$('#lis');
@@ -247,6 +394,7 @@ function highlight(t){
 }
 async function wordByWord(s,startNow){
   stopAudio(); if(startNow){const lis=$('#lis');lis.textContent='🐢 كلمة كلمة'}
+  if(s.tts){let i=0;const speakNext=()=>{if(i>=curWords.length)return;const sp=curSpans[i];if(sp)sp.classList.add('say');const u=new SpeechSynthesisUtterance(curWords[i].w);u.lang='en-GB';u.rate=0.75;u.onend=()=>{if(sp)sp.classList.remove('say');i++;wbTimer=setTimeout(speakNext,180)};u.onerror=u.onend;speechSynthesis.speak(u)};speakNext();return}
   const id=idOf.get(s);
   const tm=timingsFor(s);
   const rate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;
@@ -273,7 +421,7 @@ async function wordByWord(s,startNow){
 }
 async function sayWord(s,sp){
   const i=+sp.dataset.w; const word=curWords[i]?curWords[i].w:sp.textContent;
-  const tm=timingsFor(s);
+  const tm=s.tts?null:timingsFor(s);
   stopAudio(); sp.classList.add('say'); setTimeout(()=>sp.classList.remove('say'),900);
   if(tm&&tm[i]){ const a=new Audio(await srcFor(idOf.get(s))); a.preservesPitch=true;
     a.currentTime=Math.max(0,tm[i][1]-0.03); const end=tm[i][1]+Math.max(0.4,tm[i][2]+0.12); AU=a;
