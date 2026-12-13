@@ -1,407 +1,512 @@
-(function(){
-"use strict";
-const DATA = window.FR_DATA;
-const app = document.getElementById("app");
-const starEl = document.getElementById("starCount");
-const pop = document.getElementById("wordPop");
-const GRADES = [3,4,5,6,7,8,9,10];
-const MODES = [
-  {id:"reading", icon:"📖", label:"Reading"},
-  {id:"tf", icon:"✅", label:"True or False"},
-  {id:"daily", icon:"🌟", label:"Daily Quiz"}
-];
-const LS_KEY = "fastReadersProgressV2";       // legacy single-student record (migrated, kept as backup)
-const LS_PROFILES = "fastReadersProfilesV3";  // {active, profiles:[{id,name,progress}]}
-const MAX_PROFILES = 4;
-function blankProgress(){ return {stars:0, done:{}, tfDone:{}, daily:{}, last:null, bestWpm:{}, fontLarge:false}; }
-function normProgress(p){ return Object.assign(blankProgress(), p || {}); }
-function loadStore(){
-  try{
-    const raw = JSON.parse(localStorage.getItem(LS_PROFILES));
-    if(raw && Array.isArray(raw.profiles) && raw.profiles.length){
-      raw.profiles.forEach(pr => pr.progress = normProgress(pr.progress));
-      if(!raw.profiles.some(pr => pr.id === raw.active)) raw.active = raw.profiles[0].id;
-      return raw;
-    }
-  }catch(e){}
-  let legacy = {};
-  try{ legacy = JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){}
-  return {active:"p1", profiles:[{id:"p1", name:"Student 1", progress:normProgress(legacy)}]};
-}
-let store = loadStore();
-let progress = store.profiles.find(pr => pr.id === store.active).progress;
-function save(){ localStorage.setItem(LS_PROFILES, JSON.stringify(store)); renderStars(); }
-function activeProfile(){ return store.profiles.find(pr => pr.id === store.active); }
-const SAMPLE_BADGE = '<span class="badge sample" lang="ar">تجريبي · Sample</span>';
-const CROSS_LINKS =
-  '<a class="btn btn-secondary" href="https://mahmoudfouadfastenglish-wq.github.io/fast-talk/" target="_blank" rel="noopener">🎙️ Fast Talk — speaking</a>' +
-  '<a class="btn btn-secondary" href="https://mahmoudfouadfastenglish-wq.github.io/mahmoud-fouad-english/" target="_blank" rel="noopener">🏠 Portal</a>' +
-  '<a class="btn btn-secondary" href="https://www.youtube.com/@FastEnglishMahmoud" target="_blank" rel="noopener">▶️ YouTube @FastEnglishMahmoud</a>' +
-  '<a class="btn btn-secondary" href="https://www.instagram.com/mahmoudfouadfastenglish" target="_blank" rel="noopener">Instagram @mahmoudfouadfastenglish</a>' +
-  '<a class="btn btn-secondary" href="https://www.tiktok.com/@mahmoudfouad.fast" target="_blank" rel="noopener">TikTok @mahmoudfouad.fast</a>';
-function renderStars(){ starEl.textContent = "⭐ " + progress.stars; }
-function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function storyById(id){ return DATA.stories.find(s => s.id === id); }
-function storiesForGrade(g){
-  const exact = DATA.stories.filter(s => s.grade === g);
-  if(exact.length) return exact;
-  // nearest lower band sample so every grade is browsable in dev version
-  const lower = DATA.stories.filter(s => s.grade < g).sort((a,b)=>b.grade-a.grade);
-  return lower.length ? [lower[0]] : DATA.stories.slice(0,1);
-}
-function speak(text, rate){
-  if(!("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-GB"; u.rate = rate || 0.92;
-  speechSynthesis.speak(u);
-}
-function showWord(word){
-  const clean = word.toLowerCase().replace(/[^a-z'-]/g,"");
-  const meaning = DATA.vocab[clean];
-  pop.hidden = false;
-  pop.innerHTML = '<div class="w">'+esc(clean)+'</div>' +
-    (meaning ? '<div class="m">'+esc(meaning)+'</div>' : '<div>Tap 🔊 to hear it</div>') +
-    '<button class="btn" id="popSpeak" type="button">🔊 Listen</button> ' +
-    '<button class="btn btn-light" id="popClose" type="button">Close</button>';
-  document.getElementById("popSpeak").onclick = () => speak(clean, 0.8);
-  document.getElementById("popClose").onclick = () => { pop.hidden = true; };
-  speak(clean, 0.8);
-}
-document.addEventListener("keydown", e => { if(e.key === "Escape") pop.hidden = true; });
-document.addEventListener("click", e => {
-  if(!pop.hidden && !pop.contains(e.target) && !e.target.classList.contains("word")) pop.hidden = true;
-});
+/* ===== Fast Readers — app ===== */
+const $=s=>document.querySelector(s), app=$('#app');
+const S=window.STORIES||[], TFQ=window.TFQ||{}, GLOSS=window.GLOSS||{};
+const KEY='fr_v3';
+let st=JSON.parse(localStorage.getItem(KEY)||'null')||{grade:3,tab:'read',voice:'M',fs:19,best:{},name:'',seen:{}};
+if(!st.best)st.best={}; if(!st.voice)st.voice='M'; if(!st.fs)st.fs=19; if(!st.seen)st.seen={};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const byGrade=g=>S.filter(x=>x.g===g);
+const idOf=(()=>{const c={},m=new Map();S.forEach(s=>{c[s.g]=(c[s.g]||0)+1;m.set(s,'read-g'+s.g+'-s'+c[s.g])});return m})();
+const keyOf=s=>s.g+'|'+s.t;
+const starsFor=n=>n>=6?3:n>=5?2:n>=3?1:0;
+const words=s=>s.p.join(' ').split(/\s+/).length;
+const hash=t=>{let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+const shuffle=(a,r)=>{a=a.slice();r=r||Math.random;for(let i=a.length-1;i>0;i--){const j=(r()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
-function gradeModeBar(grade, mode){
-  return '<div class="context-bar" aria-label="Current selection">Grade '+grade+' · '+
-    MODES.find(m=>m.id===mode).label+'</div>' +
-    '<div class="grade-grid" role="group" aria-label="Choose your grade">' +
-    GRADES.map(g => '<button type="button" class="grade-btn'+(g===grade?" active":"")+'" data-grade="'+g+'" aria-pressed="'+(g===grade)+'">Grade '+g+
-      '<small>'+Object.keys(progress.done).filter(id=>{const s=storyById(id);return s&&s.grade===g;}).length+' done</small></button>').join("") +
-    '</div><div class="mode-row" role="group" aria-label="Choose activity">' +
-    MODES.map(m => '<button type="button" class="mode-btn'+(m.id===mode?" active":"")+'" data-mode="'+m.id+'" aria-pressed="'+(m.id===mode)+'"><span aria-hidden="true">'+m.icon+'</span>'+m.label+'</button>').join("") +
-    '</div>';
-}
-function bindGradeMode(grade, mode){
-  app.querySelectorAll("[data-grade]").forEach(b => b.onclick = () => {
-    const g = b.dataset.grade;
-    location.hash = mode === "daily" ? "#/daily" : "#/grade/"+g+"/"+mode;
-  });
-  app.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
-    location.hash = b.dataset.mode === "daily" ? "#/daily" : "#/grade/"+grade+"/"+b.dataset.mode;
-  });
-}
+/* True/False answers */
+let TFS={};try{TFS=JSON.parse(localStorage.getItem('fr_tf_v3')||'{}')}catch(e){}
+const saveTF=()=>{try{localStorage.setItem('fr_tf_v3',JSON.stringify(TFS))}catch(e){}};
+const tfStat=g=>{const q=TFQ[g]||[],a=TFS[g]||{};let n=0,c=0;q.forEach((x,i)=>{if(a[i]!==undefined){n++;if(a[i]===x[1])c++}});return{n,c,t:q.length}};
+const tfPts=()=>Object.keys(TFQ).reduce((s,g)=>s+tfStat(+g).c,0);
 
-function viewHome(){
-  const last = progress.last ? storyById(progress.last) : null;
-  app.innerHTML =
-    '<section class="hero"><h1>Read fast. Understand more. ⚡</h1>' +
-    '<p class="ar">اقرأ قصة قصيرة كل يوم، اضغط على أي كلمة لتعرف معناها ونطقها، ثم أجب واجمع النجوم.</p>' +
-    '<p>Short graded stories for Grades 3–10, with listening, tap-a-word meanings, and quizzes that explain every answer.</p>' +
-    '<p>'+SAMPLE_BADGE+' <span class="ar">'+esc(DATA.meta.sampleNoteAr)+'</span></p>' +
-    '<a class="btn" href="#/grade/5/reading">Start reading</a> ' +
-    '<a class="btn btn-light" href="#/daily">🌟 Daily Quiz</a></section>' +
-    (last ? '<div class="continue-card"><div><strong>Continue where you left off</strong><br>'+esc(last.icon+" "+last.title)+' · Grade '+last.grade+'</div>' +
-      '<a class="btn btn-secondary" href="#/story/'+last.id+'">Continue</a></div>' : "") +
-    '<h2 class="section-title">Choose your grade</h2>' + gradeModeBar(5,"reading") +
-    '<div class="panel"><h2>How it works</h2><ol>' +
-    '<li>Pick your grade and a story.</li><li>Tap any word to hear it and see its Arabic meaning.</li>' +
-    '<li>Answer the questions — you get a second chance and an explanation.</li><li>Earn stars and beat your own reading speed.</li></ol>' +
-    '<button class="btn btn-secondary" id="resetBtn" type="button">Reset my progress</button></div>' +
-    '<div class="panel"><h2>Who is reading? · من يقرأ؟</h2>' +
-    '<p>Each student keeps their own stars and progress on this device.</p>' +
-    '<div class="profile-row" role="group" aria-label="Choose student profile">' +
-    store.profiles.map(pr => '<button type="button" class="chip'+(pr.id===store.active?" active":"")+'" data-profile="'+pr.id+'" aria-pressed="'+(pr.id===store.active)+'">'+esc(pr.name)+' · ⭐ '+pr.progress.stars+'</button>').join("") +
-    (store.profiles.length < MAX_PROFILES ? '<button type="button" class="chip" id="addProfile">＋ Add student</button>' : "") +
-    '</div></div>' +
-    '<div class="panel"><h2>More Fast English ⚡</h2>' +
-    '<p>Speaking practice, the main portal, and daily English videos:</p>' +
-    '<div class="next-steps" style="justify-content:flex-start">'+CROSS_LINKS+'</div></div>';
-  bindGradeMode(5,"reading");
-  app.querySelectorAll("[data-profile]").forEach(b => b.onclick = () => {
-    store.active = b.dataset.profile; progress = activeProfile().progress; save(); route();
-  });
-  const addBtn = document.getElementById("addProfile");
-  if(addBtn) addBtn.onclick = () => {
-    const name = (prompt("Student name:", "Student "+(store.profiles.length+1)) || "").trim().slice(0,24);
-    if(!name) return;
-    const id = "p"+Date.now();
-    store.profiles.push({id:id, name:name, progress:blankProgress()});
-    store.active = id; progress = activeProfile().progress; save(); route();
-  };
-  document.getElementById("resetBtn").onclick = () => {
-    if(confirm("Reset all stars and progress on this device?")){
-      progress = blankProgress(); activeProfile().progress = progress; save(); route();
-    }
-  };
+/* Daily quiz */
+const DQK='fr_daily_v2';let DQ={};try{DQ=JSON.parse(localStorage.getItem(DQK)||'{}')}catch(e){}
+const saveDQ=()=>{try{localStorage.setItem(DQK,JSON.stringify(DQ))}catch(e){}};
+const dayStr=(o=0)=>{const d=new Date(Date.now()-(o||0)*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function dailyQs(g,day){
+  const pool=[];byGrade(g).forEach(s=>s.q.forEach((q,k)=>pool.push({s,q,id:s.t+'|'+k})));
+  const r=rng(hash(day+'|'+g)),out=[],used=new Set(),usedS=new Set();let t=0;
+  while(out.length<5&&t++<600){const c=pool[(r()*pool.length)|0];if(used.has(c.id)||usedS.has(c.s.t))continue;used.add(c.id);usedS.add(c.s.t);out.push(c)}
+  return out.map(c=>({q:c.q,s:c.s,o:shuffle(c.q[1].map((x,i)=>({t:x,c:i===c.q[2]})),r)}));
+}
+const dailyInfo=g=>{const v=(DQ[dayStr()]||{})[g];return v===undefined?{done:false,score:0}:{done:true,score:v}};
+function dailyStreak(){let n=0,o=0;const any=d=>Object.keys(DQ[d]||{}).length>0;if(!any(dayStr()))o=1;while(any(dayStr(o))&&n<400){n++;o++}return n}
+
+/* Weekly challenge */
+const WK='fr_week_v1';let WKQ={};try{WKQ=JSON.parse(localStorage.getItem(WK)||'{}')}catch(e){}
+const saveWK=()=>{try{localStorage.setItem(WK,JSON.stringify(WKQ))}catch(e){}};
+function weekKey(d){d=d||new Date();const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=t.getUTCFullYear();const w=Math.ceil((((t-Date.UTC(y,0,1))/864e5)+1)/7);return y+'-W'+String(w).padStart(2,'0')}
+function weeklyStory(g,wk){const list=byGrade(g);if(!list.length)return null;return list[hash(wk+'|'+g)%list.length]}
+const weeklyInfo=g=>{const wk=weekKey();const v=(WKQ[wk]||{})[g];return{wk,story:weeklyStory(g,wk),done:v!==undefined,score:v||0}};
+function weekStreak(){let n=0;const now=new Date();for(let i=0;i<52;i++){const d=new Date(now.getTime()-i*7*864e5);const k=weekKey(d);if(Object.keys(WKQ[k]||{}).length)n++;else if(i>0)break;else break}return n}
+
+function home(){
+  const tab=st.tab||'read';
+  const list=tab==='read'?byGrade(st.grade):[];
+  const wi=weeklyInfo(st.grade), di=dailyInfo(st.grade);
+  app.innerHTML=`<div class="hello"><div><b>Hi, Reader! 👋</b><br><small>${st.name?'Welcome back, '+esc(st.name):'Choose your grade'}</small></div><span class="stars">⭐ ${totalPts()}</span></div>
+  <div class="prof" aria-label="Reader profiles">${[0,1,2,3].map(i=>`<button data-pr="${i}" class="${i===PR.cur?'on':''}">${i===PR.cur?'✓ ':''}${esc((PR.list[i]&&PR.list[i].name)||(i===PR.cur&&st.name)||('Reader '+(i+1)))}</button>`).join('')}</div>
+  <div class="rowscroll">${[3,4,5,6,7,8,9,10].map(g=>`<button class="chip ${g===st.grade?'on':''}" data-g="${g}">Grade ${g}</button>`).join('')}</div>
+  <div class="rowscroll">
+    <button class="chip ${tab==='read'?'on':''}" data-t="read">📖 Stories</button>
+    <button class="chip ${tab==='week'?'on':''}" data-t="week">🏅 Weekly</button>
+    <button class="chip ${tab==='tf'?'on':''}" data-t="tf">✅ True/False</button>
+    <button class="chip ${tab==='daily'?'on':''}" data-t="daily">📅 Daily</button>
+  </div>
+  ${tab==='week'?`<div class="tfcard" id="wkgo"><div class="emo">🏅</div><div><h3>Weekly Challenge · Grade ${st.grade}</h3>
+     <small>${wi.story?esc(wi.story.t):''}</small><small>${wi.done?'Done this week: '+wi.score+'/5 ✅':'New this week · 5 questions'}</small>
+     <small>🔥 Weekly streak: ${weekStreak()} week${weekStreak()===1?'':'s'}</small></div></div>
+     <div class="story" style="text-align:center"><div style="font-size:40px">🎓</div><b>Certificate of Achievement</b>
+     <div class="meta">Write your name in English, then finish a weekly challenge to unlock it.</div>
+     <input id="nm" value="${esc(st.name||'')}" placeholder="Your name in English" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--ink);font-size:16px">
+     <button class="btn alt" id="saveName">Save my name</button></div>`:''}
+  ${tab==='tf'?(()=>{const s=tfStat(st.grade);return `<div class="tfcard" id="tfgo"><div class="emo">✅</div><div><h3>True or False? · Grade ${st.grade}</h3><small>${s.t} quick sentences · ${s.n}/${s.t} answered · ${s.c} correct</small><small>Each correct answer = +1 ⭐ point</small></div></div>`})():''}
+  ${tab==='daily'?`<div class="tfcard" id="dqgo"><div class="emo">📅</div><div><h3>Daily Quiz · Grade ${st.grade}</h3><small>5 new questions every day · ${di.done?'Done today: '+di.score+'/5 ✅':'Ready for today'}</small><small>🔥 Streak: ${dailyStreak()} day${dailyStreak()===1?'':'s'}</small></div></div>`:''}
+  ${tab==='read'?list.map(s=>{const b=st.best[keyOf(s)];const w=words(s);const nw=!st.seen[keyOf(s)];return `<div class="card" data-k="${esc(keyOf(s))}"><div class="emo">${s.e||'📖'}</div><div><h3>${esc(s.t)}</h3><small>${w} words · ${s.q.length} questions · Grade ${s.g}</small></div><div class="done">${nw?'<span class="badge">New</span>':(b!==undefined?`<span class="badge">${'★'.repeat(starsFor(b))||'☆'}</span>${b}/${s.q.length}`:'')}</div></div>`}).join(''):''}
+  `;
+  app.querySelectorAll('[data-pr]').forEach(c=>c.onclick=()=>switchProfile(+c.dataset.pr));
+  app.querySelectorAll('.chip[data-g]').forEach(c=>c.onclick=()=>{st.grade=+c.dataset.g;save();home()});
+  app.querySelectorAll('.chip[data-t]').forEach(c=>c.onclick=()=>{st.tab=c.dataset.t;save();if(c.dataset.t==='tf')return setHash('#/g'+st.grade+'/tf');if(c.dataset.t==='daily')return setHash('#/g'+st.grade+'/daily');if(c.dataset.t==='week')return setHash('#/g'+st.grade+'/week');setHash(homeHash(st.grade,st.tab));home()});
+  if($('#tfgo'))$('#tfgo').onclick=()=>setHash('#/g'+st.grade+'/tf');
+  if($('#dqgo'))$('#dqgo').onclick=()=>setHash('#/g'+st.grade+'/daily');
+  if($('#wkgo'))$('#wkgo').onclick=()=>setHash('#/g'+st.grade+'/week');
+  if($('#saveName'))$('#saveName').onclick=()=>{st.name=($('#nm').value||'').trim();save();home()};
+  app.querySelectorAll('.card').forEach(c=>c.onclick=()=>{const s=byGrade(st.grade).find(x=>keyOf(x)===c.dataset.k);if(s)read(s)});
+  setHash(homeHash(st.grade,tab));
+  scrollTo(0,0);
+}
+/* ===== profiles (Fast English edit): up to 4 readers per device ===== */
+const PRK='fr_profiles_v1';let PR={cur:0,list:[null,null,null,null]};
+try{const v=JSON.parse(localStorage.getItem(PRK)||'null');if(v&&Array.isArray(v.list))PR=v}catch(e){}
+const savePR=()=>{try{localStorage.setItem(PRK,JSON.stringify(PR))}catch(e){}};
+function snapshot(){return{name:st.name||'',best:st.best,seen:st.seen,grade:st.grade}}
+function switchProfile(i){
+  PR.list[PR.cur]=snapshot();PR.cur=i;
+  const t=PR.list[i];
+  if(t){st.name=t.name||'';st.best=t.best||{};st.seen=t.seen||{};if(t.grade)st.grade=t.grade}
+  else{st.name='';st.best={};st.seen={}}
+  save();savePR();home();
+}
+const totalPts=()=>Object.values(st.best).reduce((a,n)=>a+starsFor(n),0)+tfPts()+Object.keys(WKQ).reduce((a,k)=>a+Object.keys(WKQ[k]||{}).length,0);
+
+/* ===== audio + timings ===== */
+const AUD=()=>(window.AUDIO_BASE||'audio/');
+let TIM=null, TIMP=null;
+function loadTimings(){
+  if(window.__TIM){TIM=window.__TIM;return Promise.resolve(TIM)}
+  if(TIMP)return TIMP;
+  TIMP=fetch('timings.json').then(r=>r.ok?r.json():{}).then(j=>{TIM=j||{};return TIM}).catch(()=>{TIM={};return TIM});
+  return TIMP;
 }
 
-function viewGrade(grade, mode){
-  const topics = ["All"].concat([...new Set(storiesForGrade(grade).map(s=>s.topic))]);
-  app.innerHTML = gradeModeBar(grade, mode) +
-    '<div class="toolbar"><input class="search" id="search" type="search" placeholder="Search stories…" aria-label="Search stories">' +
-    topics.map((t,i)=>'<button type="button" class="chip'+(i===0?" active":"")+'" data-topic="'+esc(t)+'">'+esc(t)+'</button>').join("") + '</div>' +
-    '<div class="cards" id="cards"></div>';
-  bindGradeMode(grade, mode);
-  let topic = "All", query = "";
-  function draw(){
-    const list = storiesForGrade(grade).filter(s =>
-      (topic==="All" || s.topic===topic) &&
-      (s.title+" "+s.topic).toLowerCase().includes(query));
-    document.getElementById("cards").innerHTML = list.length ? list.map(s => {
-      const done = !!progress.done[s.id];
-      const href = mode === "tf" ? "#/tf/"+s.id : "#/story/"+s.id;
-      return '<a class="card" href="'+href+'"><span class="icon" aria-hidden="true">'+s.icon+'</span>' +
-        '<h3>'+esc(s.title)+'</h3><div class="meta"><span class="badge">'+s.level+'</span>' +
-        '<span>'+esc(s.topic)+'</span><span>⏱ '+s.minutes+' min</span>' +
-        '<span class="badge '+(done?"done":"todo")+'">'+(done?"✓ Completed":"Not started")+'</span>'+SAMPLE_BADGE+'</div></a>';
-    }).join("") : '<p class="empty">No stories match. Try another search.</p>';
-  }
-  draw();
-  document.getElementById("search").oninput = e => { query = e.target.value.toLowerCase(); draw(); };
-  app.querySelectorAll("[data-topic]").forEach(b => b.onclick = () => {
-    topic = b.dataset.topic;
-    app.querySelectorAll("[data-topic]").forEach(x=>x.classList.toggle("active", x===b));
-    draw();
+/* ===== audio source: repo mp3, or a base64 bundle for the newest stories ===== */
+const B64URL={};
+function b64ToUrl(key){
+  if(B64URL[key])return B64URL[key];
+  const bin=atob(window.AUDIO_B64[key]); const len=bin.length; const bytes=new Uint8Array(len);
+  for(let i=0;i<len;i++)bytes[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+  B64URL[key]=url; return url;
+}
+function loadScriptOnce(src){
+  return new Promise(res=>{
+    if(document.querySelector('script[data-aud="'+src+'"]'))return res(true);
+    const s=document.createElement('script'); s.src=src; s.dataset.aud=src;
+    s.onload=()=>res(true); s.onerror=()=>res(false); document.head.appendChild(s);
   });
 }
-
-function tappableText(text){
-  return text.split(/(\s+)/).map(part => {
-    if(!/[A-Za-z]/.test(part)) return esc(part);
-    const clean = part.toLowerCase().replace(/[^a-z'-]/g,"");
-    const known = DATA.vocab[clean] ? " known" : "";
-    return '<button type="button" class="word'+known+'" data-word="'+esc(part)+'" aria-label="Word: '+esc(clean)+'">'+esc(part)+'</button>';
-  }).join("");
+async function srcFor(id){
+  const v=st.voice==='F'?'F':'M';
+  const key=(v==='F'?'f-':'')+id;
+  if(window.AUDIO_B64&&window.AUDIO_B64[key])return b64ToUrl(key);
+  const m=id.match(/^read-g(\d+)-/);
+  if(m){ await loadScriptOnce('aud/g'+m[1]+'.js'); if(window.AUDIO_B64&&window.AUDIO_B64[key])return b64ToUrl(key); }
+  return AUD()+(v==='F'?'f-':'')+id+'.mp3';
 }
 
-function viewStory(id){
-  const s = storyById(id);
-  if(!s){ app.innerHTML = '<p class="empty">Story not found. <a href="#/">Go home</a></p>'; return; }
-  progress.last = id; save();
-  const words = Object.keys(DATA.vocab).filter(w => new RegExp("\\b"+w+"\\b","i").test(s.text));
-  const wordCount = s.text.split(/\s+/).length;
-  let started = null, timerId = null;
-  app.innerHTML =
-    '<div class="context-bar">Grade '+s.grade+' · Reading · '+esc(s.level)+'</div>' +
-    '<article class="reader"><span class="icon" style="font-size:2.2rem" aria-hidden="true">'+s.icon+'</span>' +
-    '<h1>'+esc(s.title)+'</h1><div class="meta"><span>'+esc(s.topic)+'</span><span>⏱ about '+s.minutes+' min</span><span>'+wordCount+' words</span>'+SAMPLE_BADGE+
-    (progress.bestWpm[s.id] ? '<span>🏆 Your best: '+progress.bestWpm[s.id]+' words/min</span>' : '')+'</div>' +
-    '<div class="reader-tools">' +
-    '<button class="btn btn-secondary" id="listenBtn" type="button">🔊 Listen to the story</button>' +
-    '<button class="btn btn-secondary" id="stopBtn" type="button">⏹ Stop</button>' +
-    '<button class="btn btn-secondary" id="fontBtn" type="button" aria-pressed="'+!!progress.fontLarge+'">A+ Bigger text</button>' +
-    '<a class="btn btn-secondary" href="#/print/'+s.id+'">🖨️ Print worksheet</a>' +
-    '<button class="btn btn-secondary" id="timerBtn" type="button">⏱ Start reading timer</button>' +
-    '<span class="score-line" id="timerOut" aria-live="polite"></span></div>' +
-    '<p>Tap any word to hear it and see its meaning. <span class="ar">اضغط على أي كلمة لمعرفة معناها ونطقها.</span></p>' +
-    '<div class="story-text'+(progress.fontLarge?" large":"")+'" id="storyText">'+tappableText(s.text)+'</div>' +
-    (words.length ? '<div class="vocab-box"><h2>Key words · كلمات مهمة</h2><div class="vocab-list">' +
-      words.map(w=>'<span class="vocab-item">'+esc(w)+' · <span class="ar">'+esc(DATA.vocab[w])+'</span></span>').join("") + '</div></div>' : "") +
-    '<div class="next-steps"><a class="btn" href="#/quiz/'+s.id+'">Answer questions ➜</a>' +
-    '<a class="btn btn-secondary" href="#/tf/'+s.id+'">True or False</a>' +
-    '<a class="btn btn-secondary" href="#/grade/'+s.grade+'/reading">More stories</a></div></article>';
-  app.querySelectorAll(".word").forEach(b => b.onclick = () => showWord(b.dataset.word));
-  document.getElementById("listenBtn").onclick = () => speak(s.text, 0.9);
-  document.getElementById("stopBtn").onclick = () => { if("speechSynthesis" in window) speechSynthesis.cancel(); };
-  document.getElementById("fontBtn").onclick = function(){
-    progress.fontLarge = !progress.fontLarge; save();
-    document.getElementById("storyText").classList.toggle("large", progress.fontLarge);
-    this.setAttribute("aria-pressed", !!progress.fontLarge);
-  };
-  document.getElementById("timerBtn").onclick = function(){
-    const out = document.getElementById("timerOut");
-    if(!started){
-      started = Date.now(); this.textContent = "⏱ Finish reading";
-      timerId = setInterval(()=>{ out.textContent = Math.floor((Date.now()-started)/1000)+"s"; }, 500);
-    } else {
-      clearInterval(timerId);
-      const secs = Math.max(1, Math.round((Date.now()-started)/1000));
-      const wpm = Math.round(wordCount / (secs/60));
-      const prevBest = progress.bestWpm[s.id] || 0;
-      if(wpm > prevBest){ progress.bestWpm[s.id] = wpm; save(); }
-      out.textContent = "You read "+wordCount+" words in "+secs+"s ≈ "+wpm+" words/min." +
-        (prevBest && wpm > prevBest ? " 🏆 New personal best!" : prevBest ? " Your best is "+prevBest+". Beat yourself next time!" : " Beat your own score next time!");
-      this.textContent = "⏱ Start reading timer"; started = null;
-    }
-  };
-}
+let AU=null, curWords=[], curSpans=[], playMode='normal', curStory=null, stopAt=null, wbTimer=null;
+const RATE_DEFAULT=0.92, RATE_SLOW=0.72;
 
-function runQuiz(title, context, items, onFinish){
-  // items: {q, options[], answer, hint, evidence}
-  let i = 0, correct = 0, attempts = 0;
-  function draw(){
-    if(i >= items.length){ onFinish(correct, items.length); return; }
-    const item = items[i]; attempts = 0;
-    app.innerHTML = '<div class="context-bar">'+esc(context)+'</div><section class="quiz-card">' +
-      '<h1 style="margin:0 0 4px">'+esc(title)+'</h1>' +
-      '<div class="score-line" aria-live="polite">Question '+(i+1)+' of '+items.length+' · ✓ Correct so far: '+correct+' · ⭐ '+progress.stars+'</div>' +
-      '<div class="progress-line"><div class="progress-fill" style="width:'+Math.round(i/items.length*100)+'%"></div></div>' +
-      '<h2>'+esc(item.q)+'</h2><div class="options">' +
-      item.options.map((o,idx)=>'<button type="button" class="option" data-idx="'+idx+'">'+esc(o)+'</button>').join("") +
-      '</div><div id="fb" aria-live="polite"></div></section>';
-    app.querySelectorAll(".option").forEach(btn => btn.onclick = () => {
-      const idx = Number(btn.dataset.idx);
-      const fb = document.getElementById("fb");
-      if(idx === item.answer){
-        btn.classList.add("correct"); btn.textContent = "✓ " + btn.textContent;
-        correct++;
-        app.querySelector(".score-line").textContent =
-          "Question "+(i+1)+" of "+items.length+" · ✓ Correct so far: "+correct+" · ⭐ "+progress.stars;
-        fb.innerHTML = '<div class="feedback good">✓ Correct! Well done.<span class="evidence">“'+esc(item.evidence)+'”</span></div>' +
-          '<button class="btn" id="nextBtn" type="button">'+(i+1<items.length?"Next question ➜":"See my result")+'</button>';
-        app.querySelectorAll(".option").forEach(b=>b.disabled=true);
-        document.getElementById("nextBtn").onclick = () => { i++; draw(); };
-      } else {
-        attempts++;
-        btn.classList.add("wrong"); btn.textContent = "✗ " + btn.textContent; btn.disabled = true;
-        if(attempts === 1 && item.hint){
-          fb.innerHTML = '<div class="feedback bad">✗ Not quite — try again! Hint: '+esc(item.hint)+'</div>';
-        } else {
-          const right = app.querySelectorAll(".option")[item.answer];
-          right.classList.add("correct"); right.textContent = "✓ " + right.textContent;
-          fb.innerHTML = '<div class="feedback bad">✗ Not quite. The correct answer is highlighted.<span class="evidence">“'+esc(item.evidence)+'”</span></div>' +
-            '<button class="btn" id="nextBtn" type="button">'+(i+1<items.length?"Next question ➜":"See my result")+'</button>';
-          app.querySelectorAll(".option").forEach(b=>b.disabled=true);
-          document.getElementById("nextBtn").onclick = () => { i++; draw(); };
-        }
-      }
+function stopAudio(){
+  if(AU){AU.onerror=null;AU.onended=null;try{AU.pause()}catch(e){}AU=null}
+  stopAt=null; if(wbTimer){clearTimeout(wbTimer);wbTimer=null}
+  try{speechSynthesis.cancel()}catch(e){}
+  curSpans.forEach(x=>x.classList.remove('on','say'));
+}
+function sentenceSplit(p){return p.match(/[^.!?]+[.!?]+["'”’]*|[^.!?]+$/g)||[p]}
+
+function read(s){
+  curStory=s; st.seen[keyOf(s)]=1; save(); setHash('#/g'+s.g+'/story/'+encodeURIComponent(s.t));
+  const id=idOf.get(s);
+  const toks=[];
+  let html='',wIdx=0,senIdx=0;
+  s.p.forEach((par,pi)=>{
+    const sents=sentenceSplit(par);
+    let inner='';
+    sents.forEach(sen=>{
+      const words=sen.split(/(\s+)/);
+      words.forEach(t=>{
+        if(!t)return;
+        if(/^\s+$/.test(t)){inner+=t;return}
+        inner+=`<span class="w" data-w="${wIdx}" data-s="${senIdx}" data-p="${pi}">${esc(t)}</span>`;
+        toks.push({w:t.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g,''),s:senIdx,p:pi});wIdx++;
+      });
+      senIdx++;
     });
+    html+=`<p data-p="${pi}">${inner}</p>`;
+  });
+  curWords=toks;
+  app.innerHTML=`<button class="back" id="b">← Back</button>
+  <div class="story"><h2>${s.e||'📖'} ${esc(s.t)}</h2><div class="meta">Grade ${s.g} · ${words(s)} words · Tap any word to hear it and see its meaning</div>
+  <div class="tools">
+    <button id="lis">🔊 Listen</button>
+    <button id="spd">Speed: Normal</button>
+    <button id="wb">🐢 Word by word</button>
+    <button id="vw">Voice: ${st.voice==='F'?'👩 Woman':'👨 Man'}</button>
+    <button id="m">A−</button><button id="pl">A+</button><button id="ws">🖨 Worksheet</button>
+  </div>
+  <div id="txt" style="--fs:${st.fs}px">${html}</div>
+  <button class="btn" id="go">${PROG[keyOf(s)]?'Continue the questions ✏️':'Start the questions ✏️'}</button></div>`;
+  curSpans=[...app.querySelectorAll('#txt .w')];
+  const lis=$('#lis'),spd=$('#spd'),wb=$('#wb');
+  const setSpd=()=>{spd.textContent='Speed: '+(playMode==='slow'?'Slow 🐢':'Normal')};
+  lis.onclick=()=>{ if(AU){ if(AU.paused){AU.play();lis.textContent='⏸ Pause'}else{AU.pause();lis.textContent='🔊 Resume'} return } playAudio(s) };
+  spd.onclick=()=>{playMode=playMode==='slow'?'normal':'slow';setSpd();if(AU)AU.playbackRate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;if(stopAt)wordByWord(s,false)};
+  wb.onclick=()=>{const on=!wb.classList.contains('on');wb.classList.toggle('on',on);if(on){wordByWord(s,true)}else{stopAudio();lis.textContent='🔊 Listen'}};
+  $('#vw').onclick=()=>{st.voice=st.voice==='F'?'M':'F';save();$('#vw').textContent='Voice: '+(st.voice==='F'?'👩 Woman':'👨 Man');stopAudio();lis.textContent='🔊 Listen';loadTimings().then(()=>{})};
+  const fs=d=>{st.fs=Math.max(15,Math.min(28,st.fs+d));save();$('#txt').style.setProperty('--fs',st.fs+'px')};
+  $('#m').onclick=()=>fs(-2);$('#pl').onclick=()=>fs(2);
+  $('#b').onclick=()=>{stopAudio();home()};
+  $('#go').onclick=()=>{stopAudio();quiz(s)};
+  $('#ws').onclick=()=>worksheet(s);
+  app.querySelectorAll('#txt .w').forEach(sp=>sp.onclick=()=>sayWord(s,sp));
+  loadTimings();
+  scrollTo(0,0);
+}
+
+/* ===== printable worksheet, no answers (Fast English edit) ===== */
+function worksheet(s){
+  stopAudio();
+  app.innerHTML=`<button class="back" id="b">← Story</button><div class="story">
+   <h2>${esc(s.t)}</h2><div class="meta">Grade ${s.g} · Name: ____________ · Date: ____________</div>
+   ${s.p.map(par=>`<p style="font-size:18px;line-height:1.8">${esc(par)}</p>`).join('')}
+   <h2>Questions</h2>
+   ${s.q.map((q,i)=>`<p style="font-size:17px"><b>${i+1}. ${esc(q[0])}</b><br>${q[1].map(o=>'○ '+esc(o)).join('&nbsp;&nbsp;&nbsp;')}</p>`).join('')}
+   <button class="btn" id="pr">🖨 Print worksheet</button></div>`;
+  $('#b').onclick=()=>read(s);$('#pr').onclick=()=>window.print();scrollTo(0,0);
+}
+function timingsFor(s){ if(!TIM)return null; const id=idOf.get(s); const v=st.voice==='F'?'F':'M'; return (TIM[v]&&TIM[v][id])||null }
+
+async function playAudio(s){
+  stopAudio(); const id=idOf.get(s); if(!id)return;
+  const url=await srcFor(id);
+  const a=new Audio(url); AU=a; a.preservesPitch=true; a.playbackRate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;
+  const lis=$('#lis');
+  a.onended=()=>{AU=null;lis.textContent='🔊 Listen again';curSpans.forEach(x=>x.classList.remove('on'))};
+  a.onerror=()=>{AU=null;ttsRead(s);};
+  a.ontimeupdate=()=>highlight(a.currentTime);
+  const p=a.play(); if(p&&p.catch)p.catch(()=>{if(AU===a){AU=null;ttsRead(s)}});
+  lis.textContent='⏸ Pause';
+}
+function ttsRead(s){
+  stopAudio(); const lis=$('#lis'); lis.textContent='⏸ Pause';
+  const ps=[...app.querySelectorAll('#txt p')]; let i=0;
+  const v=(st.voice==='F')?1.12:0.95;
+  (function next(){
+    if(i>=ps.length){lis.textContent='🔊 Listen again';app.querySelectorAll('#txt p').forEach(p=>p.classList.remove('now'));return}
+    app.querySelectorAll('#txt p').forEach(p=>p.classList.remove('now'));ps[i].classList.add('now');ps[i].scrollIntoView({block:'center',behavior:'smooth'});
+    const sents=ps[i].textContent.match(/[^.!?]+[.!?]+["'”’]*|[^.!?]+$/g)||[ps[i].textContent];let k=0;
+    (function one(){
+      if(k>=sents.length){i++;setTimeout(next,120);return}
+      const u=new SpeechSynthesisUtterance(sents[k].trim());u.lang='en-GB';u.rate=(playMode==='slow'?0.7:0.88);u.pitch=v;
+      u.onend=()=>{k++;one()};u.onerror=()=>{k++;one()};speechSynthesis.speak(u);
+    })();
+  })();
+}
+function highlight(t){
+  const tm=timingsFor(curStory);
+  if(!tm||!tm.length)return;
+  let lo=0,hi=tm.length-1,idx=0;
+  while(lo<=hi){const m=(lo+hi)>>1;if(tm[m][1]<=t){idx=m;lo=m+1}else hi=m-1}
+  if(tm.length!==curWords.length&&curWords.length)idx=Math.min(curWords.length-1,Math.round(idx*curWords.length/tm.length));
+  const w=curWords[idx]; if(!w)return;
+  app.querySelectorAll('#txt p').forEach(p=>p.classList.toggle('now',+p.dataset.p===w.p));
+  curSpans.forEach((sp,i)=>sp.classList.toggle('on',i===idx));
+}
+async function wordByWord(s,startNow){
+  stopAudio(); if(startNow){const lis=$('#lis');lis.textContent='🐢 Word by word'}
+  const id=idOf.get(s);
+  const tm=timingsFor(s);
+  const rate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;
+  const src=await srcFor(id);
+  const a=new Audio(src); AU=a; a.preservesPitch=true; a.playbackRate=rate;
+  if(!tm||!tm.length){ // no timings: fall back to speaking each word
+    let i=0; const speakNext=()=>{ if(i>=curWords.length){AU=null;return} const sp=curSpans[i];sp.classList.add('say');
+      const u=new SpeechSynthesisUtterance(curWords[i].w);u.lang='en-GB';u.rate=0.75;
+      u.onend=()=>{sp.classList.remove('say');i++;wbTimer=setTimeout(speakNext,180)};u.onerror=()=>{sp.classList.remove('say');i++;wbTimer=setTimeout(speakNext,180)};
+      speechSynthesis.speak(u)}; speakNext(); return;
   }
-  draw();
+  let i=0;
+  const step=()=>{
+    if(i>=tm.length){AU=null;return}
+    const [w,t0,d]=tm[i]; const sp=curSpans[Math.min(curSpans.length-1,Math.round(i*curSpans.length/tm.length))];
+    curSpans.forEach(x=>x.classList.remove('say')); if(sp)sp.classList.add('say');
+    a.currentTime=Math.max(0,t0-0.02);
+    const dur=Math.max(0.35,d/rate+0.15); stopAt=t0+dur;
+    a.play().catch(()=>{});
+    const tick=()=>{ if(!AU)return; if(a.currentTime>=stopAt){a.pause();curSpans.forEach(x=>x.classList.remove('say'));i++;wbTimer=setTimeout(step,220)} else wbTimer=setTimeout(tick,60) };
+    wbTimer=setTimeout(tick,60);
+  };
+  step();
+}
+async function sayWord(s,sp){
+  const i=+sp.dataset.w; const word=curWords[i]?curWords[i].w:sp.textContent;
+  const tm=timingsFor(s);
+  stopAudio(); sp.classList.add('say'); setTimeout(()=>sp.classList.remove('say'),900);
+  if(tm&&tm[i]){ const a=new Audio(await srcFor(idOf.get(s))); a.preservesPitch=true;
+    a.currentTime=Math.max(0,tm[i][1]-0.03); const end=tm[i][1]+Math.max(0.4,tm[i][2]+0.12); AU=a;
+    a.ontimeupdate=()=>{if(a.currentTime>=end){a.pause();AU=null}}; a.play().catch(()=>{});
+  } else { const u=new SpeechSynthesisUtterance(word); u.lang='en-GB'; u.rate=0.8; speechSynthesis.speak(u) }
+  showMeaning(word);
+}
+function showMeaning(word){
+  const w=word.toLowerCase().replace(/[^a-z']/g,''); if(!w)return;
+  document.querySelectorAll('.pop').forEach(x=>x.remove());
+  const pop=document.createElement('div'); pop.className='pop';
+  pop.innerHTML=`<b>${esc(word)}</b><small>looking up…</small>`; document.body.appendChild(pop);
+  const done=(txt)=>{pop.innerHTML=`<b>${esc(word)}</b><small>${esc(txt)}</small>`; setTimeout(()=>{if(pop.parentNode)pop.remove()},7000)};
+  if(GLOSS[w])return done(GLOSS[w]);
+  fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w)).then(r=>r.json()).then(j=>{
+    const m=j&&j[0]&&j[0].meanings&&j[0].meanings[0]&&j[0].meanings[0].definitions&&j[0].meanings[0].definitions[0];
+    done(m?m.definition:'No meaning found — listen and ask your teacher.');
+  }).catch(()=>done('No meaning found — listen and ask your teacher.'));
+  pop.onclick=()=>pop.remove();
 }
 
-function resultView(title, correct, total, starsEarned, links){
-  const stars = "⭐".repeat(Math.max(0, Math.min(3, Math.round(correct/total*3)))) || "☆";
-  app.innerHTML = '<section class="quiz-card"><h1 style="text-align:center;margin:0">'+esc(title)+'</h1>' +
-    '<div class="result-stars" aria-hidden="true">'+stars+'</div>' +
-    '<div class="result-score">'+correct+' / '+total+' correct</div>' +
-    '<p style="text-align:center;font-weight:700;color:var(--teal-dark)">'+
-    (starsEarned>0 ? "You earned "+starsEarned+" ⭐ · Total stars: "+progress.stars : "Total stars: "+progress.stars) + '</p>' +
-    '<div class="next-steps">'+links+'</div></section>';
+/* ===== quiz ===== */
+const PK='fr_prog_v2';let PROG={};try{PROG=JSON.parse(localStorage.getItem(PK)||'{}')}catch(e){}
+const saveProg=()=>{try{localStorage.setItem(PK,JSON.stringify(PROG))}catch(e){}};
+
+function qView(s,q,chosen,onPick){
+  const opts=q.o.map((o,k)=>{
+    let cls='opt';
+    if(chosen!==undefined){ if(o.c)cls+=' ok'; else if(k===chosen)cls+=' no' }
+    return `<button class="${cls}" data-k="${k}" ${chosen!==undefined?'disabled':''}>${esc(o.t)}</button>`;
+  }).join('');
+  return opts;
+}
+function feedback(q,chosen){
+  if(chosen===undefined)return '';
+  const right=q.o[chosen].c;
+  return `<div class="fb"><b>${right?'✅ Correct':'❌ Not quite'}</b>
+    <div class="why">${esc(q.q[3]||'')}</div>
+    <div class="ref">“${esc(q.q[4]||'')}”</div>
+    ${right?'':'<button class="btn alt" id="showMe">Show me in the story 📖</button>'}</div>`;
 }
 
-function viewQuiz(id){
-  const s = storyById(id);
-  if(!s){ app.innerHTML = '<p class="empty">Story not found.</p>'; return; }
-  runQuiz(s.title, "Grade "+s.grade+" · Reading Quiz", s.questions, (correct,total)=>{
-    const prev = progress.done[s.id] ? progress.done[s.id].score : 0;
-    const earned = Math.max(0, correct - prev);   // first try earns all; a better retry earns the difference
-    progress.stars += earned;
-    progress.done[s.id] = {score:Math.max(prev,correct), total:total};
-    save();
-    resultView("Quiz complete!", correct, total, earned,
-      '<a class="btn" href="#/grade/'+s.grade+'/reading">Read another story</a>' +
-      '<a class="btn btn-secondary" href="#/tf/'+s.id+'">True or False</a>' +
-      '<a class="btn btn-secondary" href="#/daily">🌟 Daily Quiz</a>');
-  });
-}
-
-function viewTF(id){
-  const s = storyById(id);
-  if(!s){ app.innerHTML = '<p class="empty">Story not found.</p>'; return; }
-  const items = s.tf.map(t => ({q:t.s, options:["True ✓","False ✗"], answer:t.a?0:1,
-    hint:"Check the story again in your mind.", evidence:t.evidence}));
-  runQuiz("True or False — "+s.title, "Grade "+s.grade+" · True or False", items, (correct,total)=>{
-    let earned = 0;
-    if(!progress.tfDone[s.id]){ earned = 1; progress.stars += 1; progress.tfDone[s.id] = {score:correct,total:total}; }
-    save();
-    resultView("True or False complete!", correct, total, earned,
-      '<a class="btn" href="#/story/'+s.id+'">Read the story again</a>' +
-      '<a class="btn btn-secondary" href="#/grade/'+s.grade+'/tf">More True or False</a>');
-  });
-}
-
-function viewDaily(){
-  const now = new Date();
-  const today = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
-  const seed = today.split("-").reduce((a,n)=>a+Number(n),0);
-  const s = DATA.stories[seed % DATA.stories.length];
-  const already = progress.daily[today];
-  app.innerHTML = '<div class="context-bar">🌟 Daily Quiz · '+today+'</div>' +
-    '<section class="reader"><h1>Today\'s story: '+esc(s.title)+'</h1><div class="meta">'+SAMPLE_BADGE+'</div>' +
-    '<p>Read the story first, then answer 3 questions. You can earn stars once a day.</p>' +
-    '<div class="story-text">'+tappableText(s.text)+'</div>' +
-    (already
-      ? '<div class="feedback good">✓ You already finished today\'s quiz: '+already.score+' / '+already.total+' correct. Come back tomorrow for a new one! You can review below without extra stars.</div>' +
-        '<div class="next-steps"><button class="btn btn-secondary" id="reviewBtn" type="button">Review questions</button>' +
-        '<a class="btn" href="#/grade/'+s.grade+'/reading">Read a story</a></div>'
-      : '<div class="next-steps"><button class="btn" id="startDaily" type="button">Start Daily Quiz ➜</button></div>') +
-    '</section>';
-  app.querySelectorAll(".word").forEach(b => b.onclick = () => showWord(b.dataset.word));
-  const start = document.getElementById("startDaily");
-  const review = document.getElementById("reviewBtn");
-  function play(counts){
-    runQuiz("Daily Quiz", "🌟 Daily Quiz · "+today, s.questions, (correct,total)=>{
-      let earned = 0;
-      if(counts){ earned = correct; progress.stars += earned; progress.daily[today] = {score:correct,total:total}; }
-      save();
-      resultView("Daily Quiz result", correct, total, earned,
-        '<a class="btn" href="#/grade/'+s.grade+'/reading">Read a story</a>' +
-        '<a class="btn btn-secondary" href="#/grade/'+s.grade+'/tf">More practice</a>');
+function quiz(s,fresh){
+  const k=keyOf(s);
+  if(fresh||!PROG[k]||!PROG[k].qs||PROG[k].qs.length!==s.q.length){
+    PROG[k]={qs:s.q.map(q=>({q:q,o:shuffle(q[1].map((t,i)=>({t,c:i===q[2]}))),})),i:0,score:0,ans:[]};saveProg();
+  }
+  const P=PROG[k];
+  if(P.i<0||P.i>=P.qs.length)P.i=0;
+  (function show(){
+    const i=P.i,q=P.qs[i];
+    app.innerHTML=`<button class="back" id="b">← Story</button><div class="story">
+      <div class="bar"><i style="width:${(i/P.qs.length)*100}%"></i></div>
+      <div class="ar">السؤال ${i+1} من ${P.qs.length} · اختر الإجابة الصحيحة</div>
+      <div class="q">${i+1}. ${esc(q.q[0])}</div>
+      ${P.ans[i]===undefined&&q.q[3]?'<button class="btn alt" id="hint">💡 Hint</button><div id="hintbox"></div>':''}
+      <div id="opts">${qView(s,q,P.ans[i])}</div>
+      <div id="fb">${feedback(q,P.ans[i])}</div>
+      <button class="btn hide" id="nx">${i<P.qs.length-1?'Next →':'See my score ⭐'}</button></div>`;
+    $('#b').onclick=()=>read(s);
+    if($('#nx')&&P.ans[i]!==undefined)$('#nx').classList.remove('hide');
+    app.querySelectorAll('#opts .opt').forEach(b=>b.onclick=()=>{
+      if(P.ans[i]!==undefined)return;
+      const kk=+b.dataset.k;P.ans[i]=kk;if(q.o[kk].c)P.score++;saveProg();
+      $('#opts').innerHTML=qView(s,q,kk);$('#fb').innerHTML=feedback(q,kk);$('#nx').classList.remove('hide');
+      bindShow(s,q);
     });
+    bindShow(s,q);
+    if($('#hint'))$('#hint').onclick=()=>{$('#hintbox').innerHTML='<div class="hintbox">💡 '+esc(q.q[3])+'</div>';$('#hint').remove()};
+    $('#nx').onclick=()=>{P.i++;saveProg();P.i<P.qs.length?show():finish()};
+  })();
+  function bindShow(s,q){const b=$('#showMe');if(b)b.onclick=()=>{stopAudio();read(s);setTimeout(()=>jumpTo(s,q.q[4]),60)}}
+  function finish(){
+    const score=P.score,tot=P.qs.length;delete PROG[k];saveProg();
+    if(st.best[k]===undefined||score>st.best[k])st.best[k]=score;save();
+    const n=starsFor(score);
+    app.innerHTML=`<div class="story res"><div class="big">${n===3?'🏆':n>=1?'🌟':'📘'}</div>
+      <h2>${score===tot?'Perfect! Amazing reading!':score>=tot-1?'Great job!':score>=Math.ceil(tot/2)?'Good try! Read again and improve.':'Keep going! Read the story again.'}</h2>
+      <div class="sc">${score} / ${tot}</div><div style="font-size:30px;color:var(--gold)">${'★'.repeat(n)}${'☆'.repeat(3-n)}</div>
+      <button class="btn" id="r">Try again 🔁</button><button class="btn alt" id="h">More stories</button></div>`;
+    $('#r').onclick=()=>quiz(s,true);$('#h').onclick=home;scrollTo(0,0);
   }
-  if(start) start.onclick = () => play(true);
-  if(review) review.onclick = () => play(false);
 }
 
-function viewParents(){
-  app.innerHTML = '<div class="context-bar">For Parents & Teachers</div>' +
-  '<section class="panel"><h2>What is Fast Readers?</h2>' +
-  '<p>Short graded English stories for Grades 3–10, themed around school, talent, shopping, health, technology, travel and the environment. Students read, listen, tap words for Arabic meanings and pronunciation, then answer questions with explanations and earn stars.</p>' +
-  '<h2>How to use it</h2><ol><li>Choose the student\'s grade.</li><li>Read one story a day (2–5 minutes).</li>' +
-  '<li>Answer the quiz and the Daily Quiz.</li><li>Watch stars and completed stories grow.</li></ol>' +
-  '<h2>Privacy</h2><p>No accounts and no personal data. Progress and stars are stored only on this device (browser local storage). ' +
-  'Use “Reset my progress” on the home page to clear them. On a shared device, up to '+MAX_PROFILES+' student profiles can each keep their own stars and progress — switch profiles on the home page.</p>' +
-  '<h2>About the content</h2><p>By Mr. Mahmoud Fouad, Fast English. <span class="ar">'+esc(DATA.meta.sampleNoteAr)+'</span> ' +
-  esc(DATA.meta.sampleNoteEn)+' The launch version will use Mr Mahmoud\'s graded texts aligned to the Oman curriculum.</p>' +
-  '<h2>More Fast English</h2><div class="next-steps" style="justify-content:flex-start">'+CROSS_LINKS+'</div>' +
-  '<p style="margin-top:16px"><a class="btn btn-secondary" href="#/">Back to reading</a></p></section>';
+/* jump to the sentence that answers a question */
+function jumpTo(s,ref){
+  if(!ref)return;
+  const spans=[...app.querySelectorAll('#txt .w')];
+  if(!spans.length)return;
+  const norm=t=>t.toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+  const target=norm(ref);
+  // find span index where the joined sentence matches
+  let bestIdx=-1,bestScore=0;
+  const senIdx=[...new Set(spans.map(x=>x.dataset.s))];
+  senIdx.forEach(si=>{
+    const group=spans.filter(x=>x.dataset.s===si);
+    const txt=norm(group.map(x=>x.textContent).join(' '));
+    if(!txt)return;
+    if(target.includes(txt)||txt.includes(target)){bestIdx=+group[0].dataset.w;bestScore=999;return}
+    const tw=new Set(target.split(' '));const c=txt.split(' ').filter(w=>tw.has(w)).length;
+    if(c>bestScore){bestScore=c;bestIdx=+group[0].dataset.w}
+  });
+  if(bestIdx>=0){
+    const el=app.querySelector(`#txt .w[data-w="${bestIdx}"]`);
+    if(el){el.scrollIntoView({block:'center',behavior:'smooth'});const p=el.closest('p');app.querySelectorAll('#txt p').forEach(x=>x.classList.remove('now'));p.classList.add('now');
+      el.classList.add('say');setTimeout(()=>el.classList.remove('say'),1600)}
+  }
 }
 
-function viewPrint(id){
-  const s = storyById(id);
-  if(!s){ app.innerHTML = '<p class="empty">Story not found. <a href="#/">Go home</a></p>'; return; }
-  const words = Object.keys(DATA.vocab).filter(w => new RegExp("\\b"+w+"\\b","i").test(s.text));
-  app.innerHTML = '<div class="context-bar no-print">🖨️ Print worksheet · Grade '+s.grade+'</div>' +
-    '<article class="reader worksheet"><h1>'+esc(s.icon+" "+s.title)+'</h1>' +
-    '<div class="meta"><span>Grade '+s.grade+' · '+esc(s.level)+' · '+esc(s.topic)+'</span>'+SAMPLE_BADGE+
-    '<span>Name: ____________________</span><span>Date: ____________</span></div>' +
-    '<p class="story-text">'+esc(s.text)+'</p>' +
-    (words.length ? '<div class="vocab-box"><h2>Key words · كلمات مهمة</h2><div class="vocab-list">' +
-      words.map(w=>'<span class="vocab-item">'+esc(w)+' · <span class="ar">'+esc(DATA.vocab[w])+'</span></span>').join("") + '</div></div>' : "") +
-    '<h2>Answer the questions</h2><ol class="worksheet-q">' +
-    s.questions.map(q => '<li><strong>'+esc(q.q)+'</strong><div class="ws-options">' +
-      q.options.map((o,i)=>'<span>'+String.fromCharCode(65+i)+'. '+esc(o)+'</span>').join("") + '</div></li>').join("") +
-    '</ol><h2>True or False?</h2><ol class="worksheet-q">' +
-    s.tf.map(t => '<li>'+esc(t.s)+' &nbsp; <strong>True / False</strong></li>').join("") + '</ol>' +
-    '<p class="sample-note">'+esc(DATA.meta.sampleNoteEn)+'</p>' +
-    '<div class="next-steps no-print"><button class="btn" id="printBtn" type="button">🖨️ Print / Save as PDF</button>' +
-    '<a class="btn btn-secondary" href="#/story/'+s.id+'">Back to the story</a></div></article>';
-  document.getElementById("printBtn").onclick = () => window.print();
+/* ===== True / False ===== */
+function tfPlay(g){
+  const q=TFQ[g]||[],a=TFS[g]=TFS[g]||{};
+  const i=q.findIndex((x,k)=>a[k]===undefined);
+  if(i<0)return tfEnd(g);
+  const s=tfStat(g);
+  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story"><h2>✅ True or False? · Grade ${g}</h2>
+    <div class="meta">Question ${i+1} of ${q.length} · ${s.c} correct · ⭐ ${totalPts()}</div>
+    <div class="bar"><i style="width:${(s.n/q.length)*100}%"></i></div>
+    <div class="ar">اختر صح أو خطأ</div><div class="tfs">${esc(q[i][0])}</div>
+    <div class="tfb"><button id="t1">✔ True</button><button id="t0">✘ False</button></div><div id="fb"></div></div>`;
+  $('#b').onclick=home;
+  [1,0].forEach(v=>$('#t'+v).onclick=()=>{
+    a[i]=v;saveTF();const right=v===q[i][1];
+    const mm=app.querySelector('.meta'); if(mm)mm.textContent='Question '+(i+1)+' of '+q.length+' · '+tfStat(g).c+' correct · ⭐ '+totalPts();
+    $('#t1').disabled=$('#t0').disabled=true;
+    $('#t'+q[i][1]).classList.add('ok');if(!right)$('#t'+v).classList.add('no');
+    $('#fb').innerHTML=`<div class="tfm">${right?'✅ Correct! +1 ⭐':'❌ Not quite. The answer is '+(q[i][1]?'True':'False')+'.'}</div><button class="btn" id="nx">${i+1<q.length?'Next →':'See results'}</button>`;
+    $('#nx').onclick=()=>tfPlay(g);
+  });
+  scrollTo(0,0);
+}
+function tfEnd(g){
+  const s=tfStat(g);
+  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story res"><div class="big">🏆</div><h2>Grade ${g} · Finished!</h2>
+    <div class="sc">${s.c} / ${s.t} correct</div><div class="meta">${s.c} ⭐ points are in your total. Each question counts once.</div>
+    <button class="btn" id="rs">Start over</button></div>`;
+  $('#b').onclick=home;$('#rs').onclick=()=>{TFS[g]={};saveTF();tfPlay(g)};scrollTo(0,0);
 }
 
+/* ===== Daily quiz ===== */
+function dailyPlay(g,p,sc){
+  const day=dayStr(),qs=dailyQs(g,day);p=p||0;sc=sc||0;
+  if(p>=qs.length){DQ[day]=DQ[day]||{};if(DQ[day][g]===undefined)DQ[day][g]=sc;saveDQ();
+    app.innerHTML=`<button class="back" id="b">← Back</button><div class="story res"><div class="big">${sc>=4?'🏆':'👏'}</div><h2>Daily Quiz · Finished!</h2>
+      <div class="sc">${sc} / ${qs.length} correct</div><div class="meta">🔥 Streak: ${dailyStreak()} day${dailyStreak()===1?'':'s'}. Come back tomorrow!</div></div>`;
+    $('#b').onclick=home;scrollTo(0,0);return}
+  const q=qs[p];
+  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story">
+    <div class="bar"><i style="width:${(p/qs.length)*100}%"></i></div>
+    <div class="ar">السؤال ${p+1} من ${qs.length} · الاختبار اليومي</div>
+    <div class="meta">From: ${esc(q.s.t)}</div>
+    <div class="q">${p+1}. ${esc(q.q[0])}</div><div id="opts">${qView(null,q,undefined)}</div><div id="fb"></div>
+    <button class="btn hide" id="nx">${p<qs.length-1?'Next →':'See my score ⭐'}</button></div>`;
+  $('#b').onclick=home;let got=sc;
+  app.querySelectorAll('#opts .opt').forEach(b=>b.onclick=()=>{
+    const kk=+b.dataset.k;if(q.o[kk].c)got++;
+    $('#opts').innerHTML=qView(null,q,kk);$('#fb').innerHTML=feedback(q,kk);$('#nx').classList.remove('hide');
+  });
+  $('#nx').onclick=()=>dailyPlay(g,p+1,got);scrollTo(0,0);
+}
+
+/* ===== Weekly challenge + certificate ===== */
+function weeklyPlay(g){
+  const wi=weeklyInfo(g); const s=wi.story; if(!s)return;
+  const r=rng(hash(wi.wk+'|'+g));
+  const qs=shuffle(s.q.map(q=>({q,o:shuffle(q[1].map((t,i)=>({t,c:i===q[2]})),r)})),r).slice(0,5);
+  (function show(i,score){
+    if(i>=qs.length){
+      const prev=WKQ[wi.wk]&&WKQ[wi.wk][g]; if(prev===undefined||score>prev){WKQ[wi.wk]=WKQ[wi.wk]||{};WKQ[wi.wk][g]=score;saveWK()}
+      app.innerHTML=`<button class="back" id="b">← Back</button><div class="story res"><div class="big">🏅</div>
+        <h2>Weekly Challenge · Done!</h2><div class="sc">${score} / ${qs.length}</div>
+        <div class="meta">🔥 Weekly streak: ${weekStreak()} week${weekStreak()===1?'':'s'}</div>
+        <button class="btn" id="cert">🎓 My certificate</button><button class="btn alt" id="b2">Back to stories</button></div>`;
+      $('#b').onclick=home;$('#b2').onclick=home;$('#cert').onclick=()=>certificate(g,score,qs.length);
+      scrollTo(0,0);return;
+    }
+    const q=qs[i];
+    app.innerHTML=`<button class="back" id="b">← Back</button><div class="story">
+      <div class="bar"><i style="width:${(i/qs.length)*100}%"></i></div>
+      <div class="ar">سؤال ${i+1} من ${qs.length} · تحدي الأسبوع</div>
+      <div class="meta">${esc(s.t)} · Week ${esc(wi.wk)}</div>
+      <div class="q">${i+1}. ${esc(q.q[0])}</div><div id="opts">${qView(null,q,undefined)}</div><div id="fb"></div>
+      <button class="btn hide" id="nx">${i<qs.length-1?'Next →':'Finish'}</button></div>`;
+    $('#b').onclick=home;let got=score;
+    app.querySelectorAll('#opts .opt').forEach(b=>b.onclick=()=>{
+      const kk=+b.dataset.k;if(q.o[kk].c)got++;
+      $('#opts').innerHTML=qView(null,q,kk);$('#fb').innerHTML=feedback(q,kk);$('#nx').classList.remove('hide');
+    });
+    $('#nx').onclick=()=>show(i+1,got);scrollTo(0,0);
+  })(0,0);
+}
+function certificate(g,score,total){
+  const name=(st.name||'').trim();
+  if(!name){app.querySelector('.res').insertAdjacentHTML('beforeend','<div class="fb"><b>Write your name first</b><div class="why">Go back and write your name in English, then finish a weekly challenge.</div></div>');return}
+  const c=document.createElement('canvas');c.id='cert';c.width=1200;c.height=820;
+  const x=c.getContext('2d');
+  const grd=x.createLinearGradient(0,0,1200,820);grd.addColorStop(0,'#0b1f3a');grd.addColorStop(1,'#153b64');
+  x.fillStyle=grd;x.fillRect(0,0,1200,820);
+  x.strokeStyle='#e8c777';x.lineWidth=6;x.strokeRect(34,34,1132,752);
+  x.strokeStyle='#e8c77788';x.lineWidth=2;x.strokeRect(54,54,1092,712);
+  x.textAlign='center';x.fillStyle='#e8c777';x.font='bold 30px Trebuchet MS, Arial';
+  x.fillText('FAST  READERS',600,140);
+  x.fillStyle='#eaf2ff';x.font='bold 58px Trebuchet MS, Arial';x.fillText('Certificate of Achievement',600,215);
+  x.font='24px Trebuchet MS, Arial';x.fillStyle='#a9c1de';x.fillText('This certificate is proudly presented to',600,300);
+  x.fillStyle='#ffffff';x.font='bold 72px Trebuchet MS, Arial';x.fillText(name,600,395);
+  x.fillStyle='#a9c1de';x.font='24px Trebuchet MS, Arial';
+  x.fillText('for completing the Weekly Reading Challenge',600,455);
+  x.fillText('Grade '+g+'  ·  '+score+' / '+total+' correct',600,495);
+  x.fillStyle='#e8c777';x.font='bold 26px Trebuchet MS, Arial';
+  x.fillText('Weekly streak: '+weekStreak()+' week'+(weekStreak()===1?'':'s'),600,555);
+  x.fillStyle='#a9c1de';x.font='20px Trebuchet MS, Arial';
+  x.fillText(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),600,640);
+  x.strokeStyle='#e8c777';x.beginPath();x.moveTo(420,700);x.lineTo(780,700);x.stroke();
+  x.fillStyle='#eaf2ff';x.font='bold 26px Trebuchet MS, Arial';x.fillText('Mr. Mahmoud Fouad',600,740);
+  x.fillStyle='#a9c1de';x.font='18px Trebuchet MS, Arial';x.fillText('Fast English',600,772);
+  const holder=document.createElement('div');holder.style.textAlign='center';
+  holder.appendChild(c);
+  const a=document.createElement('a');a.textContent='⬇️ Save the certificate as a picture';a.className='btn';
+  a.download='Fast-Readers-Certificate-'+name.replace(/\s+/g,'-')+'.png';
+  a.href=c.toDataURL('image/png');a.style.textAlign='center';
+  const res=app.querySelector('.res');res.appendChild(holder);res.appendChild(a);
+  holder.scrollIntoView({block:'center',behavior:'smooth'});
+}
+
+/* ===== router: every screen has its own link, the back button works ===== */
+let CUR='';
+function setHash(h){CUR=h;if(location.hash!==h){try{history.pushState(null,'',h)}catch(e){location.hash=h}}}
+function homeHash(g,tab){return '#/g'+g+'/'+(tab||'read')}
 function route(){
-  pop.hidden = true;
-  if("speechSynthesis" in window) speechSynthesis.cancel();
-  const hash = location.hash || "#/";
-  const parts = hash.replace(/^#\//,"").split("/");
-  window.scrollTo(0,0);
-  if(parts[0]==="" ) return viewHome();
-  if(parts[0]==="grade") return viewGrade(Math.min(10,Math.max(3,Number(parts[1])||5)), parts[2]==="tf"?"tf":"reading");
-  if(parts[0]==="story") return viewStory(parts[1]);
-  if(parts[0]==="quiz") return viewQuiz(parts[1]);
-  if(parts[0]==="tf") return viewTF(parts[1]);
-  if(parts[0]==="daily") return viewDaily();
-  if(parts[0]==="parents") return viewParents();
-  if(parts[0]==="print") return viewPrint(parts[1]);
-  viewHome();
+  const h=location.hash||'';
+  if(h===CUR)return;
+  const m=h.match(/^#\/g(\d+)(?:\/(read|tf|daily|week|story))?(?:\/(.+))?$/);
+  if(!m){CUR=h;st.grade=st.grade||3;home();return}
+  CUR=h;
+  const g=+m[1],view=m[2]||'read',arg=m[3]?decodeURIComponent(m[3]):'';
+  st.grade=g;
+  if(view==='tf'){save();tfPlay(g);return}
+  if(view==='daily'){save();dailyPlay(g);return}
+  if(view==='week'){save();weeklyPlay(g);return}
+  if(view==='story'&&arg){const s=byGrade(g).find(x=>x.t===arg);if(s){save();read(s);return}}
+  st.tab='read';save();home();
 }
-window.addEventListener("hashchange", () => { route(); app.focus({preventScroll:true}); });
-renderStars();
-route();
-if("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
-  navigator.serviceWorker.register("sw.js").catch(()=>{});
-}
-})();
+window.addEventListener('hashchange',route);
+window.addEventListener('popstate',route);
+window.addEventListener('pagehide',stopAudio);
+if(location.hash)route();else home();
