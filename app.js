@@ -7,14 +7,7 @@ if(!st.best)st.best={}; if(!st.voice)st.voice='M'; if(!st.fs||st.fs===19)st.fs=2
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const byGrade=g=>S.filter(x=>x.g===g);
-/* Privacy-friendly aggregate counters (Abacus): no signup, no cookies, no personal data.
-   Only a counter name (pageview / level-N) is sent; failures are silent. */
-const COUNT_NS='fast-english-readers-mahmoud';
-const countHit=key=>{try{
-  if(location.hostname!=='mahmoudfouadfastenglish-wq.github.io')return;
-  fetch('https://abacus.jasoncameron.dev/hit/'+COUNT_NS+'/'+key,{mode:'cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true}).catch(()=>{});
-}catch(e){}};
-try{if(!sessionStorage.getItem('fr_pv')){sessionStorage.setItem('fr_pv','1');countHit('pageview')}}catch(e){countHit('pageview')}
+/* Reading progress stays on this device. */
 /* Levels (approved 2026-12-13): label + approximate age in one place */
 const GRADE=g=>'Level '+g;
 const AGE={1:'حوالي 6 سنوات',2:'حوالي 7–8 سنوات',3:'حوالي 9 سنوات',4:'حوالي 10 سنوات',5:'حوالي 11 سنة',6:'حوالي 12 سنة',7:'حوالي 13 سنة',8:'حوالي 14 سنة',9:'حوالي 15 سنة',10:'حوالي 16 سنة',11:'حوالي 17 سنة',12:'17+ سنة'};
@@ -230,7 +223,7 @@ function home(){
   const pt=$('#profTgl'); if(pt)pt.onclick=()=>{st.profOpen=!st.profOpen;save();home()};
   const ct=$('#chalTgl'); if(ct)ct.onclick=()=>{st.chalOpen=!chalOpen;save();home()};
   app.querySelectorAll('[data-pr]').forEach(c=>c.onclick=()=>switchProfile(+c.dataset.pr));
-  app.querySelectorAll('.chip[data-g]').forEach(c=>c.onclick=()=>{const g=+c.dataset.g;if(g!==st.grade)countHit('level-'+g);st.grade=g;save();home()});
+  app.querySelectorAll('.chip[data-g]').forEach(c=>c.onclick=()=>{const g=+c.dataset.g;st.grade=g;save();home()});
   app.querySelectorAll('.chip[data-t]').forEach(c=>c.onclick=()=>{st.tab=c.dataset.t;save();if(c.dataset.t==='tf')return setHash('#/g'+st.grade+'/tf');if(c.dataset.t==='daily')return setHash('#/g'+st.grade+'/daily');if(c.dataset.t==='week')return setHash('#/g'+st.grade+'/week');setHash(homeHash(st.grade,st.tab));home()});
   if($('#tfgo'))$('#tfgo').onclick=()=>setHash('#/g'+st.grade+'/tf');
   if($('#dqgo'))$('#dqgo').onclick=()=>setHash('#/g'+st.grade+'/daily');
