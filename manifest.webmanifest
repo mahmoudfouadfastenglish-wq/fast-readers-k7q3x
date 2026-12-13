@@ -1,5 +1,5 @@
 {
-  "background_color": "#eef0ff",
+  "background_color": "#eaf0fa",
   "description": "Graded English reading practice with Mr. Mahmoud Fouad. Sample stories — قصص تجريبية.",
   "dir": "ltr",
   "display": "standalone",
@@ -16,5 +16,5 @@
   "scope": "./",
   "short_name": "Fast Readers",
   "start_url": "./",
-  "theme_color": "#3b0764"
+  "theme_color": "#07142a"
 }

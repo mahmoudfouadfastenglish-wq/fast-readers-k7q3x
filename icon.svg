@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Fast Readers logo">
 <g transform="translate(46,46) scale(1.0)">
  <defs>
-  <linearGradient id="rbgapp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b0764"/><stop offset=".45" stop-color="#6d28d9"/><stop offset=".78" stop-color="#1d4ed8"/><stop offset="1" stop-color="#06b6d4"/></linearGradient>
+  <linearGradient id="rbgapp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#07142a"/><stop offset=".45" stop-color="#16406f"/><stop offset=".78" stop-color="#1b4a7a"/><stop offset="1" stop-color="#c9a227"/></linearGradient>
   <linearGradient id="rboltapp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset=".55" stop-color="#ffc61a"/><stop offset="1" stop-color="#f97316"/></linearGradient>
-  <linearGradient id="rpageapp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cffafe"/></linearGradient>
-  <filter id="rshapp" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#1e1b4b" flood-opacity=".45"/></filter>
+  <linearGradient id="rpageapp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eaf2ff"/></linearGradient>
+  <filter id="rshapp" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0b1f3a" flood-opacity=".45"/></filter>
  </defs>
  <clipPath id="rclipapp"><rect x="6" y="6" width="408" height="408" rx="96"/></clipPath><rect x="6" y="6" width="408" height="408" rx="96" fill="url(#rbgapp)"/>
  <rect x="6" y="6" width="408" height="408" rx="96" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="3"/>
- <g clip-path="url(#rclipapp)"><circle cx="352" cy="52" r="118" fill="#22d3ee" opacity=".28"/><circle cx="38" cy="386" r="105" fill="#a855f7" opacity=".35"/><path d="M6 300 C120 240 210 330 414 250 L414 414 L6 414 Z" fill="#ffffff" opacity=".07"/></g>
+ <g clip-path="url(#rclipapp)"><circle cx="352" cy="52" r="118" fill="#e8c777" opacity=".28"/><circle cx="38" cy="386" r="105" fill="#27507f" opacity=".35"/><path d="M6 300 C120 240 210 330 414 250 L414 414 L6 414 Z" fill="#ffffff" opacity=".07"/></g>
  <g fill="#fff"><path d="M338 58l5 14 14 5-14 5-5 14-5-14-14-5 14-5z"/><circle cx="74" cy="82" r="5" opacity=".9"/><circle cx="112" cy="52" r="3.5" opacity=".7"/><circle cx="368" cy="128" r="4" opacity=".8"/></g>
  <!-- speed lines -->
- <g stroke-linecap="round"><path d="M34 176h64" stroke="#67e8f9" stroke-width="13"/><path d="M22 214h76" stroke="#ffc61a" stroke-width="13"/><path d="M40 252h58" stroke="#ffffff" stroke-opacity=".75" stroke-width="13"/></g>
+ <g stroke-linecap="round"><path d="M34 176h64" stroke="#f4dda1" stroke-width="13"/><path d="M22 214h76" stroke="#ffc61a" stroke-width="13"/><path d="M40 252h58" stroke="#ffffff" stroke-opacity=".75" stroke-width="13"/></g>
  <!-- open book with page-turn wings -->
  <g filter="url(#rshapp)">
   <path d="M210 142 C168 108 112 98 66 112 L66 318 C112 304 168 314 210 348 Z" fill="#ffffff"/>
   <path d="M210 142 C252 108 308 98 354 112 L354 318 C308 304 252 314 210 348 Z" fill="url(#rpageapp)"/>
-  <path d="M210 142 C168 108 112 98 66 112 L66 132 C112 118 168 128 210 162 Z" fill="#ede9fe"/>
-  <path d="M210 142 C252 108 308 98 354 112 L354 132 C308 118 252 128 210 162 Z" fill="#a5f3fc"/>
-  <path d="M210 142v206" stroke="#1d4ed8" stroke-width="9" stroke-linecap="round"/>
-  <g stroke="#818cf8" stroke-width="13" stroke-linecap="round" fill="none">
+  <path d="M210 142 C168 108 112 98 66 112 L66 132 C112 118 168 128 210 162 Z" fill="#eaf2ff"/>
+  <path d="M210 142 C252 108 308 98 354 112 L354 132 C308 118 252 128 210 162 Z" fill="#f4dda1"/>
+  <path d="M210 142v206" stroke="#1b4a7a" stroke-width="9" stroke-linecap="round"/>
+  <g stroke="#27507f" stroke-width="13" stroke-linecap="round" fill="none">
    <path d="M92 176c30-6 58-3 86 9"/><path d="M92 218c30-6 58-3 86 9"/><path d="M92 260c30-6 58-3 86 9"/>
   </g>
-  <g stroke="#06b6d4" stroke-width="13" stroke-linecap="round" fill="none">
+  <g stroke="#c9a227" stroke-width="13" stroke-linecap="round" fill="none">
    <path d="M242 185c28-12 56-15 86-9"/><path d="M242 227c28-12 56-15 86-9"/><path d="M242 269c28-12 56-15 86-9"/>
   </g>
  </g>
