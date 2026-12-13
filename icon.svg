@@ -1,4 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0b5563"/>
-  <path d="M286 52 L128 292 h104 L196 460 L384 208 H272 Z" fill="#ffc61a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Fast Readers logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4c1d95"/>
+      <stop offset=".55" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#0891b2"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fde047"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="430" cy="70" r="120" fill="#ffffff" opacity=".10"/>
+  <circle cx="60" cy="455" r="100" fill="#ffffff" opacity=".08"/>
+  <!-- open book -->
+  <path d="M256 168c-46-34-108-44-164-28v252c56-16 118-6 164 28z" fill="#ffffff"/>
+  <path d="M256 168c46-34 108-44 164-28v252c-56-16-118-6-164 28z" fill="#dbeafe"/>
+  <path d="M256 168v252" stroke="#1d4ed8" stroke-width="10" stroke-linecap="round"/>
+  <g stroke="#93c5fd" stroke-width="15" stroke-linecap="round">
+    <path d="M126 196c34-7 66-4 96 9"/>
+    <path d="M126 244c34-7 66-4 96 9"/>
+    <path d="M126 292c34-7 66-4 96 9"/>
+    <path d="M290 205c30-13 62-16 96-9"/>
+    <path d="M290 253c30-13 62-16 96-9"/>
+    <path d="M290 301c30-13 62-16 96-9"/>
+  </g>
+  <!-- Fast English lightning bookmark -->
+  <path d="M282 84 196 268h58l-26 160 118-206h-64z" fill="url(#bolt)" stroke="#92400e" stroke-width="8" stroke-linejoin="round"/>
 </svg>

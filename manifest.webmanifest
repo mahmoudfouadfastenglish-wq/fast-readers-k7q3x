@@ -1,1 +1,20 @@
-{"background_color":"#f6fafb","description":"Graded English reading practice with Mr. Mahmoud Fouad. Sample stories — قصص تجريبية.","dir":"ltr","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"lang":"en","name":"Fast Readers — Fast English","scope":"./","short_name":"Fast Readers","start_url":"./","theme_color":"#0b5563"}
+{
+  "background_color": "#eef0ff",
+  "description": "Graded English reading practice with Mr. Mahmoud Fouad. Sample stories — قصص تجريبية.",
+  "dir": "ltr",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "en",
+  "name": "Fast Readers — Fast English",
+  "scope": "./",
+  "short_name": "Fast Readers",
+  "start_url": "./",
+  "theme_color": "#4c1d95"
+}

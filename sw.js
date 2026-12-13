@@ -1,6 +1,6 @@
 // Fast Readers service worker — offline reading after first visit.
 // Bump CACHE version on every publish so students get the new files.
-const CACHE = "fast-readers-v3";
+const CACHE = "fast-readers-v4-redesign";
 const FILES = ["./", "index.html", "styles.css", "data.js", "app.js", "manifest.webmanifest", "icon.svg"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
