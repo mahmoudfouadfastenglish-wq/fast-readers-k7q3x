@@ -1,87 +1,42 @@
-<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Fast Readers</title>
-<meta name="theme-color" content="#0b1f3a"><meta name="robots" content="noindex,nofollow">
-<style>
-:root{
- --bg:#0b1f3a; --bg2:#0f2947; --card:#132f52; --card2:#17395f; --line:#27507f;
- --ink:#eaf2ff; --dim:#a9c1de; --gold:#e8c777; --gold2:#f4dda1;
- --ok:#4fd18b; --bad:#ff7b8f; --accent:#7cc4ff;
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:"Trebuchet MS","Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;
- background-image:radial-gradient(#16365c 1.5px,transparent 1.5px);background-size:26px 26px}
-header{background:linear-gradient(160deg,#0a1a30,#12355c 60%,#1b4a7a);color:#fff;padding:18px 16px 30px;text-align:center;border-radius:0 0 34px 34px;position:relative;overflow:hidden;border-bottom:2px solid var(--gold)}
-header:before,header:after{content:"";position:absolute;border-radius:50%;background:#ffffff14}
-header:before{width:140px;height:140px;left:-40px;top:-50px}header:after{width:110px;height:110px;right:-30px;bottom:-40px}
-.logo{font-size:40px;line-height:1}
-header h1{margin:2px 0 0;font-size:32px;letter-spacing:.5px;font-weight:900}header h1 span{color:var(--gold)}
-header p{margin:6px 0 0;opacity:.92;font-size:14px}
-main{max-width:760px;margin:0 auto;padding:14px 14px 4px}
-.hello{background:var(--card);border:2px solid var(--gold);border-radius:18px;padding:12px 16px;margin:-20px 0 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;position:relative}
-.hello b{font-size:17px}.hello small{color:var(--dim);font-weight:400}
-.stars{background:var(--gold);color:#12233c;font-weight:900;border-radius:999px;padding:6px 14px;white-space:nowrap}
-.rowscroll{display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px 10px}
-.chip{flex:0 0 auto;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:8px 14px;font-weight:800;font-size:14px;cursor:pointer}
-.chip.on{background:var(--gold);color:#12233c;border-color:var(--gold)}
-.card{display:flex;align-items:center;gap:14px;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px 14px;margin:10px 0;cursor:pointer}
-.card:active{transform:translateY(2px)}
-.emo{font-size:30px;width:54px;height:54px;border-radius:14px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
-.card h3{margin:0;font-size:16px}.card small{color:var(--dim)}
-.done{margin-inline-start:auto;text-align:center;font-size:13px;color:var(--dim);white-space:nowrap}
-.badge{font-size:16px;display:block;color:var(--gold)}
-.back{background:var(--card);border:2px solid var(--line);color:var(--ink);font-weight:800;font-size:14px;padding:6px 14px;border-radius:12px;cursor:pointer;margin-bottom:10px}
-.story{background:var(--card);border-radius:22px;padding:18px;border:2px solid var(--line)}
-.story h2{margin:0 0 4px;color:var(--gold2);font-size:22px}
-.meta{color:var(--dim);font-size:14px;margin-bottom:10px}
-#txt p{font-size:var(--fs,19px);margin:0 0 14px;cursor:text}
-#txt p.now{background:#1d4670;box-shadow:0 0 0 6px #1d4670;border-radius:10px}
-#txt .w{cursor:pointer;border-radius:6px;padding:0 1px}
-#txt .w:hover,#txt .w.on{background:#2a5c8f}
-#txt .w.say{background:var(--gold);color:#12233c}
-.tools{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
-.tools button{border:2px solid var(--line);background:var(--card2);border-radius:11px;padding:7px 13px;font-size:15px;font-weight:700;cursor:pointer;color:var(--ink);font-family:inherit}
-.tools button.on{background:var(--gold);color:#12233c;border-color:var(--gold)}
-.btn{display:block;width:100%;background:var(--gold);color:#12233c;border:0;border-radius:16px;padding:14px;font-size:18px;font-weight:900;cursor:pointer;margin-top:12px;font-family:inherit}
-.btn.alt{background:var(--card2);color:var(--ink);border:2px solid var(--line)}
-.bar{height:10px;background:#0d2744;border-radius:8px;overflow:hidden;margin-bottom:12px;border:1px solid var(--line)}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#fff0c4);transition:width .3s}
-.q{font-size:19px;font-weight:900;margin:6px 0 4px}
-.ar{direction:rtl;color:var(--dim);font-size:14px;margin-bottom:10px}
-.opt{display:block;width:100%;text-align:start;background:var(--card2);border:2px solid var(--line);border-radius:14px;padding:13px 14px;margin:9px 0;font-size:16px;cursor:pointer;color:var(--ink);font-family:inherit}
-.opt.ok{border-color:var(--ok);background:#123f2c}
-.opt.no{border-color:var(--bad);background:#4a1d27}
-.fb{margin-top:12px;border:2px solid var(--line);border-radius:14px;padding:12px 14px;background:#0f2b48}
-.fb b{color:var(--gold2)}
-.fb .why{color:var(--ink);font-size:15px}
-.fb .ref{color:var(--dim);font-size:14px;font-style:italic;margin-top:6px}
-.res{text-align:center}.res .big{font-size:64px}.res .sc{font-size:24px;font-weight:900;color:var(--gold)}
-.tfcard{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;margin:10px 0;cursor:pointer;display:flex;align-items:center;gap:14px}
-.tfcard h3{margin:0;font-size:17px;color:var(--gold2)}.tfcard small{color:var(--dim);display:block}
-.tfs{font-size:21px;font-weight:900;line-height:1.4;margin:14px 0}
-.tfb{display:flex;gap:12px}.tfb button{flex:1;font-size:19px;font-weight:900;padding:15px 6px;border-radius:14px;border:2px solid var(--line);background:var(--card2);color:var(--ink);cursor:pointer;font-family:inherit}
-.tfb button.ok{background:#123f2c;border-color:var(--ok)}.tfb button.no{background:#4a1d27;border-color:var(--bad)}
-.tfm{font-size:18px;font-weight:900;margin:14px 0 0;text-align:center}
-.pop{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--card2);border:2px solid var(--gold);border-radius:14px;padding:10px 16px;max-width:92%;z-index:50;box-shadow:0 8px 24px #0008}
-.pop b{color:var(--gold2)}.pop small{display:block;color:var(--dim)}
-.follow{margin:22px 0 6px;text-align:center;background:linear-gradient(160deg,#0a1a30,#12355c);border:2px solid var(--line);border-radius:22px;padding:16px 14px}
-.follow h4{margin:0 0 2px;font-size:17px;color:var(--gold2)}.follow small{opacity:.85;display:block;margin-bottom:12px;color:var(--dim)}
-.follow .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.soc{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:900;font-size:15px;color:#fff;padding:10px 16px;border-radius:14px}
-.yt{background:#c0392b}.tt{background:#111}
-.soc svg{width:20px;height:20px;fill:#fff}
-footer{text-align:center;color:var(--dim);font-size:13px;padding:14px 10px 30px}
-.hide{display:none}
-canvas#cert{width:100%;max-width:560px;border-radius:14px;border:2px solid var(--gold);margin-top:12px}
-</style></head><body>
-<header><div class="logo">📚</div><h1>Fast <span>Readers</span></h1><p>Read a story. Answer the questions. Earn stars!<br><span dir="rtl">اقرأ القصة، أجب عن الأسئلة، واجمع النجوم</span></p></header>
-<main id="app"></main>
-<div class="follow"><h4>Follow Mr. Mahmoud Fouad 🎬</h4><small>Videos and tips to learn English fast<br><span dir="rtl">تابعنا على القناة وتيك توك</span></small><div class="row">
-<a class="soc yt" href="https://www.youtube.com/@FastEnglishMahmoud" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.2 3.6z"/></svg>YouTube</a>
-<a class="soc tt" href="https://www.tiktok.com/@mahmoudfouad.fast" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M19.6 6.7a5.4 5.4 0 0 1-3.3-1.1A5.4 5.4 0 0 1 14.4 2h-3.3v13.2a2.8 2.8 0 1 1-2-2.7V9.1a6.1 6.1 0 1 0 5.3 6.1V8.6a8.7 8.7 0 0 0 5.2 1.7z"/></svg>TikTok</a></div></div>
-<footer>Fast English · Mr. Mahmoud Fouad</footer>
-<script src="data.js?v=3"></script>
-<script src="data2.js?v=3"></script>
-<script src="app.js?v=3"></script>
-</body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fast Readers — Fast English with Mr. Mahmoud Fouad</title>
+<meta name="description" content="Graded English reading for young learners: read, listen, tap a word, answer, earn stars. قصص تجريبية للتدريب على القراءة.">
+<meta name="theme-color" content="#0b5563">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#app">Skip to reading</a>
+<header class="topbar">
+  <a class="brand" href="#/" aria-label="Fast Readers home">
+    <span class="brand-badge" aria-hidden="true">⚡</span>
+    <span>Fast <strong>Readers</strong><small>Fast English · Mr. Mahmoud Fouad</small></span>
+  </a>
+  <div class="top-actions">
+    <span class="stars" id="starCount" aria-label="Your stars">⭐ 0</span>
+    <a class="btn btn-ghost" href="#/parents">For Parents</a>
+  </div>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer class="footer">
+  <p>Fast Readers · Read a little every day ⚡</p>
+  <nav class="cross-links" aria-label="More Fast English">
+    <a href="https://mahmoudfouadfastenglish-wq.github.io/fast-talk/" target="_blank" rel="noopener">🎙️ Fast Talk — speaking practice</a>
+    <a href="https://mahmoudfouadfastenglish-wq.github.io/mahmoud-fouad-english/" target="_blank" rel="noopener">🏠 Mahmoud Fouad Portal</a>
+    <a href="https://www.youtube.com/@FastEnglishMahmoud" target="_blank" rel="noopener">YouTube @FastEnglishMahmoud</a>
+    <a href="https://www.instagram.com/mahmoudfouadfastenglish" target="_blank" rel="noopener">Instagram @mahmoudfouadfastenglish</a>
+    <a href="https://www.tiktok.com/@mahmoudfouad.fast" target="_blank" rel="noopener">TikTok @mahmoudfouad.fast</a>
+  </nav>
+  <p class="sample-note"><span lang="ar" dir="rtl">قصص تجريبية للتدريب على القراءة — ليست نصوصًا رسمية من وزارة التربية والتعليم.</span><br>
+  Sample stories for reading practice — not official Ministry of Education texts.</p>
+</footer>
+<div id="wordPop" class="word-pop" hidden role="dialog" aria-label="Word meaning"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
