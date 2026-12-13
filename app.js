@@ -2,8 +2,8 @@
 const $=s=>document.querySelector(s), app=$('#app');
 const S=window.STORIES||[], TFQ=window.TFQ||{}, GLOSS=window.GLOSS||{};
 const KEY='fr_v3';
-let st=JSON.parse(localStorage.getItem(KEY)||'null')||{grade:3,tab:'read',voice:'M',fs:19,best:{},name:'',seen:{}};
-if(!st.best)st.best={}; if(!st.voice)st.voice='M'; if(!st.fs)st.fs=19; if(!st.seen)st.seen={};
+let st=JSON.parse(localStorage.getItem(KEY)||'null')||{grade:3,tab:'read',voice:'M',fs:21,best:{},name:'',seen:{}};
+if(!st.best)st.best={}; if(!st.voice)st.voice='M'; if(!st.fs||st.fs===19)st.fs=21; if(!st.seen)st.seen={};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const byGrade=g=>S.filter(x=>x.g===g);

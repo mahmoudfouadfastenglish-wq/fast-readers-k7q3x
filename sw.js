@@ -1,5 +1,5 @@
 // Fast Readers service worker — offline after first visit (Fast English edit).
-const CACHE = "fast-readers-v10-footer-links-unified";
+const CACHE = "fast-readers-v11-font-scale";
 const FILES = ["./", "index.html", "data.js", "app.js", "manifest.webmanifest", "icon.svg", "logo.svg"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
