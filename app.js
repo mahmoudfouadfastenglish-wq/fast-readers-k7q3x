@@ -7,6 +7,9 @@ if(!st.best)st.best={}; if(!st.voice)st.voice='M'; if(!st.fs||st.fs===19)st.fs=2
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const byGrade=g=>S.filter(x=>x.g===g);
+/* Grade label in one place: rename here only if Grades become Levels later */
+const GRADE=g=>'Grade '+g;
+const readerName=i=>esc((PR.list[i]&&PR.list[i].name)||(i===PR.cur&&st.name)||('القارئ '+(i+1)));
 const idOf=(()=>{const c={},m=new Map();S.forEach(s=>{c[s.g]=(c[s.g]||0)+1;m.set(s,'read-g'+s.g+'-s'+c[s.g])});return m})();
 const keyOf=s=>s.g+'|'+s.t;
 const starsFor=n=>n>=6?3:n>=5?2:n>=3?1:0;
@@ -46,26 +49,33 @@ function home(){
   const tab=st.tab||'read';
   const list=tab==='read'?byGrade(st.grade):[];
   const wi=weeklyInfo(st.grade), di=dailyInfo(st.grade);
-  app.innerHTML=`<div class="hello"><div><b>Hi, Reader! 👋</b><br><small>${st.name?'Welcome back, '+esc(st.name):'Choose your grade'}</small></div><span class="stars">⭐ ${totalPts()}</span></div>
-  <div class="prof" aria-label="Reader profiles">${[0,1,2,3].map(i=>`<button data-pr="${i}" class="${i===PR.cur?'on':''}">${i===PR.cur?'✓ ':''}${esc((PR.list[i]&&PR.list[i].name)||(i===PR.cur&&st.name)||('Reader '+(i+1)))}</button>`).join('')}</div>
-  <div class="rowscroll">${[3,4,5,6,7,8,9,10].map(g=>`<button class="chip ${g===st.grade?'on':''}" data-g="${g}">Grade ${g}</button>`).join('')}</div>
-  <div class="rowscroll">
-    <button class="chip ${tab==='read'?'on':''}" data-t="read">📖 Stories</button>
-    <button class="chip ${tab==='week'?'on':''}" data-t="week">🏅 Weekly</button>
-    <button class="chip ${tab==='tf'?'on':''}" data-t="tf">✅ True/False</button>
-    <button class="chip ${tab==='daily'?'on':''}" data-t="daily">📅 Daily</button>
+  const profOpen=!!st.profOpen, chalOpen=!!st.chalOpen||tab!=='read';
+  app.innerHTML=`<div class="hello"><div><b>مرحباً أيها القارئ! 👋</b><br><small>${st.name?'أهلاً بعودتك، '+esc(st.name):'اختر صفك وابدأ القراءة'}</small></div><span class="stars" aria-label="نجومك">⭐ ${totalPts()}</span></div>
+  <div class="togglebar"><span class="cur">👤 ${readerName(PR.cur)}</span><button type="button" class="tgl" id="profTgl" aria-expanded="${profOpen}" aria-controls="profPanel">تغيير القارئ <span class="chev" aria-hidden="true">▾</span></button></div>
+  <div class="prof ${profOpen?'open':''}" id="profPanel" aria-label="ملفات القرّاء">${[0,1,2,3].map(i=>`<button data-pr="${i}" class="${i===PR.cur?'on':''}" aria-pressed="${i===PR.cur}">${i===PR.cur?'✓ ':''}${readerName(i)}</button>`).join('')}</div>
+  <div class="rowscroll grades" role="group" aria-label="اختر الصف">${[3,4,5,6,7,8,9,10].map(g=>`<button class="chip ${g===st.grade?'on':''}" data-g="${g}" aria-pressed="${g===st.grade}"><span dir="ltr">${GRADE(g)}</span></button>`).join('')}</div>
+  <div class="rowscroll actrow">
+    <button class="chip ${tab==='read'?'on':''}" data-t="read">📖 القصص</button>
+    <button type="button" class="tgl" id="chalTgl" aria-expanded="${chalOpen}" aria-controls="chalPanel">🏅 تحديات <span class="chev" aria-hidden="true">▾</span></button>
+    <div class="chalpanel ${chalOpen?'open':''}" id="chalPanel">
+    <button class="chip ${tab==='week'?'on':''}" data-t="week">🏅 تحدي الأسبوع</button>
+    <button class="chip ${tab==='tf'?'on':''}" data-t="tf">✅ صح أم خطأ</button>
+    <button class="chip ${tab==='daily'?'on':''}" data-t="daily">📅 الاختبار اليومي</button>
+    </div>
   </div>
-  ${tab==='week'?`<div class="tfcard" id="wkgo"><div class="emo">🏅</div><div><h3>Weekly Challenge · Grade ${st.grade}</h3>
-     <small>${wi.story?esc(wi.story.t):''}</small><small>${wi.done?'Done this week: '+wi.score+'/5 ✅':'New this week · 5 questions'}</small>
-     <small>🔥 Weekly streak: ${weekStreak()} week${weekStreak()===1?'':'s'}</small></div></div>
-     <div class="story" style="text-align:center"><div style="font-size:40px">🎓</div><b>Certificate of Achievement</b>
-     <div class="meta">Write your name in English, then finish a weekly challenge to unlock it.</div>
-     <input id="nm" value="${esc(st.name||'')}" placeholder="Your name in English" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--ink);font-size:16px">
-     <button class="btn alt" id="saveName">Save my name</button></div>`:''}
-  ${tab==='tf'?(()=>{const s=tfStat(st.grade);return `<div class="tfcard" id="tfgo"><div class="emo">✅</div><div><h3>True or False? · Grade ${st.grade}</h3><small>${s.t} quick sentences · ${s.n}/${s.t} answered · ${s.c} correct</small><small>Each correct answer = +1 ⭐ point</small></div></div>`})():''}
-  ${tab==='daily'?`<div class="tfcard" id="dqgo"><div class="emo">📅</div><div><h3>Daily Quiz · Grade ${st.grade}</h3><small>5 new questions every day · ${di.done?'Done today: '+di.score+'/5 ✅':'Ready for today'}</small><small>🔥 Streak: ${dailyStreak()} day${dailyStreak()===1?'':'s'}</small></div></div>`:''}
-  ${tab==='read'?list.map(s=>{const b=st.best[keyOf(s)];const w=words(s);const nw=!st.seen[keyOf(s)];return `<div class="card" data-k="${esc(keyOf(s))}"><div class="emo">${s.e||'📖'}</div><div><h3>${esc(s.t)}</h3><small>${w} words · ${s.q.length} questions · Grade ${s.g}</small></div><div class="done">${nw?'<span class="badge">New</span>':(b!==undefined?`<span class="badge">${'★'.repeat(starsFor(b))||'☆'}</span>${b}/${s.q.length}`:'')}</div></div>`}).join(''):''}
+  ${tab==='week'?`<div class="tfcard" id="wkgo"><div class="emo">🏅</div><div><h3>تحدي الأسبوع · <span dir="ltr">${GRADE(st.grade)}</span></h3>
+     <small dir="ltr" style="text-align:right">${wi.story?esc(wi.story.t):''}</small><small>${wi.done?'انتهيت هذا الأسبوع: '+wi.score+'/5 ✅':'جديد هذا الأسبوع · 5 أسئلة'}</small>
+     <small>🔥 سلسلة الأسابيع: ${weekStreak()}</small></div></div>
+     <div class="story" style="text-align:center"><div style="font-size:40px">🎓</div><b>شهادة تقدير</b>
+     <div class="meta">اكتب اسمك بالإنجليزية، ثم أكمل تحدي الأسبوع لتفتح الشهادة.</div>
+     <input id="nm" value="${esc(st.name||'')}" placeholder="Your name in English" aria-label="اسمك بالإنجليزية" style="width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--ink);font-size:16px">
+     <button class="btn alt" id="saveName">احفظ اسمي</button></div>`:''}
+  ${tab==='tf'?(()=>{const s=tfStat(st.grade);return `<div class="tfcard" id="tfgo"><div class="emo">✅</div><div><h3>صح أم خطأ؟ · <span dir="ltr">${GRADE(st.grade)}</span></h3><small>${s.t} جملة سريعة · أجبت عن ${s.n}/${s.t} · ${s.c} صحيحة</small><small>كل إجابة صحيحة = +1 ⭐</small></div></div>`})():''}
+  ${tab==='daily'?`<div class="tfcard" id="dqgo"><div class="emo">📅</div><div><h3>الاختبار اليومي · <span dir="ltr">${GRADE(st.grade)}</span></h3><small>5 أسئلة جديدة كل يوم · ${di.done?'انتهيت اليوم: '+di.score+'/5 ✅':'جاهز لليوم'}</small><small>🔥 سلسلة الأيام: ${dailyStreak()}</small></div></div>`:''}
+  ${tab==='read'?list.map(s=>{const b=st.best[keyOf(s)];const w=words(s);const nw=!st.seen[keyOf(s)];return `<div class="card" data-k="${esc(keyOf(s))}" role="button" tabindex="0" aria-label="${esc(s.t)}"><div class="emo">${s.e||'📖'}</div><div><h3>${esc(s.t)}</h3><small><span dir="ltr">${GRADE(s.g)}</span> · <span dir="rtl">${w} كلمة</span> · <span dir="rtl">${s.q.length} أسئلة</span></small></div><div class="done">${nw?'<span class="badge">جديد</span>':(b!==undefined?`<span class="badge">${'★'.repeat(starsFor(b))||'☆'}</span>${b}/${s.q.length}`:'')}</div></div>`}).join(''):''}
   `;
+  const pt=$('#profTgl'); if(pt)pt.onclick=()=>{st.profOpen=!st.profOpen;save();home()};
+  const ct=$('#chalTgl'); if(ct)ct.onclick=()=>{st.chalOpen=!chalOpen;save();home()};
   app.querySelectorAll('[data-pr]').forEach(c=>c.onclick=()=>switchProfile(+c.dataset.pr));
   app.querySelectorAll('.chip[data-g]').forEach(c=>c.onclick=()=>{st.grade=+c.dataset.g;save();home()});
   app.querySelectorAll('.chip[data-t]').forEach(c=>c.onclick=()=>{st.tab=c.dataset.t;save();if(c.dataset.t==='tf')return setHash('#/g'+st.grade+'/tf');if(c.dataset.t==='daily')return setHash('#/g'+st.grade+'/daily');if(c.dataset.t==='week')return setHash('#/g'+st.grade+'/week');setHash(homeHash(st.grade,st.tab));home()});
@@ -73,7 +83,7 @@ function home(){
   if($('#dqgo'))$('#dqgo').onclick=()=>setHash('#/g'+st.grade+'/daily');
   if($('#wkgo'))$('#wkgo').onclick=()=>setHash('#/g'+st.grade+'/week');
   if($('#saveName'))$('#saveName').onclick=()=>{st.name=($('#nm').value||'').trim();save();home()};
-  app.querySelectorAll('.card').forEach(c=>c.onclick=()=>{const s=byGrade(st.grade).find(x=>keyOf(x)===c.dataset.k);if(s)read(s)});
+  app.querySelectorAll('.card').forEach(c=>{const go=()=>{const s=byGrade(st.grade).find(x=>keyOf(x)===c.dataset.k);if(s)read(s)};c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
   setHash(homeHash(st.grade,tab));
   scrollTo(0,0);
 }
@@ -158,24 +168,24 @@ function read(s){
     html+=`<p data-p="${pi}">${inner}</p>`;
   });
   curWords=toks;
-  app.innerHTML=`<button class="back" id="b">← Back</button>
-  <div class="story"><h2>${s.e||'📖'} ${esc(s.t)}</h2><div class="meta">Grade ${s.g} · ${words(s)} words · Tap any word to hear it and see its meaning</div>
+  app.innerHTML=`<button class="back" id="b">رجوع →</button>
+  <div class="story"><h2>${s.e||'📖'} ${esc(s.t)}</h2><div class="meta"><span dir="ltr">${GRADE(s.g)}</span> · <span dir="rtl">${words(s)} كلمة</span> · اضغط أي كلمة لسماعها ومعرفة معناها</div>
   <div class="tools">
-    <button id="lis">🔊 Listen</button>
-    <button id="spd">Speed: Normal</button>
-    <button id="wb">🐢 Word by word</button>
-    <button id="vw">Voice: ${st.voice==='F'?'👩 Woman':'👨 Man'}</button>
-    <button id="m">A−</button><button id="pl">A+</button><button id="ws">🖨 Worksheet</button>
+    <button id="lis">🔊 استمع</button>
+    <button id="spd">السرعة: عادية</button>
+    <button id="wb">🐢 كلمة كلمة</button>
+    <button id="vw">الصوت: ${st.voice==='F'?'👩 امرأة':'👨 رجل'}</button>
+    <button id="m">A−</button><button id="pl">A+</button><button id="ws">🖨 ورقة عمل</button>
   </div>
   <div id="txt" style="--fs:${st.fs}px">${html}</div>
-  <button class="btn" id="go">${PROG[keyOf(s)]?'Continue the questions ✏️':'Start the questions ✏️'}</button></div>`;
+  <button class="btn" id="go">${PROG[keyOf(s)]?'تابع الأسئلة ✏️':'ابدأ الأسئلة ✏️'}</button></div>`;
   curSpans=[...app.querySelectorAll('#txt .w')];
   const lis=$('#lis'),spd=$('#spd'),wb=$('#wb');
-  const setSpd=()=>{spd.textContent='Speed: '+(playMode==='slow'?'Slow 🐢':'Normal')};
-  lis.onclick=()=>{ if(AU){ if(AU.paused){AU.play();lis.textContent='⏸ Pause'}else{AU.pause();lis.textContent='🔊 Resume'} return } playAudio(s) };
+  const setSpd=()=>{spd.textContent='السرعة: '+(playMode==='slow'?'بطيئة 🐢':'عادية')};
+  lis.onclick=()=>{ if(AU){ if(AU.paused){AU.play();lis.textContent='⏸ إيقاف مؤقت'}else{AU.pause();lis.textContent='🔊 تابع'} return } playAudio(s) };
   spd.onclick=()=>{playMode=playMode==='slow'?'normal':'slow';setSpd();if(AU)AU.playbackRate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;if(stopAt)wordByWord(s,false)};
-  wb.onclick=()=>{const on=!wb.classList.contains('on');wb.classList.toggle('on',on);if(on){wordByWord(s,true)}else{stopAudio();lis.textContent='🔊 Listen'}};
-  $('#vw').onclick=()=>{st.voice=st.voice==='F'?'M':'F';save();$('#vw').textContent='Voice: '+(st.voice==='F'?'👩 Woman':'👨 Man');stopAudio();lis.textContent='🔊 Listen';loadTimings().then(()=>{})};
+  wb.onclick=()=>{const on=!wb.classList.contains('on');wb.classList.toggle('on',on);if(on){wordByWord(s,true)}else{stopAudio();lis.textContent='🔊 استمع'}};
+  $('#vw').onclick=()=>{st.voice=st.voice==='F'?'M':'F';save();$('#vw').textContent='الصوت: '+(st.voice==='F'?'👩 امرأة':'👨 رجل');stopAudio();lis.textContent='🔊 استمع';loadTimings().then(()=>{})};
   const fs=d=>{st.fs=Math.max(15,Math.min(28,st.fs+d));save();$('#txt').style.setProperty('--fs',st.fs+'px')};
   $('#m').onclick=()=>fs(-2);$('#pl').onclick=()=>fs(2);
   $('#b').onclick=()=>{stopAudio();home()};
@@ -189,12 +199,12 @@ function read(s){
 /* ===== printable worksheet, no answers (Fast English edit) ===== */
 function worksheet(s){
   stopAudio();
-  app.innerHTML=`<button class="back" id="b">← Story</button><div class="story">
-   <h2>${esc(s.t)}</h2><div class="meta">Grade ${s.g} · Name: ____________ · Date: ____________</div>
-   ${s.p.map(par=>`<p style="font-size:18px;line-height:1.8">${esc(par)}</p>`).join('')}
-   <h2>Questions</h2>
-   ${s.q.map((q,i)=>`<p style="font-size:17px"><b>${i+1}. ${esc(q[0])}</b><br>${q[1].map(o=>'○ '+esc(o)).join('&nbsp;&nbsp;&nbsp;')}</p>`).join('')}
-   <button class="btn" id="pr">🖨 Print worksheet</button></div>`;
+  app.innerHTML=`<button class="back" id="b">القصة →</button><div class="story">
+   <h2>${esc(s.t)}</h2><div class="meta"><span dir="ltr">${GRADE(s.g)}</span> · الاسم: ____________ · التاريخ: ____________</div>
+   ${s.p.map(par=>`<p class="ws-p" style="font-size:18px;line-height:1.8">${esc(par)}</p>`).join('')}
+   <h2 dir="rtl" style="text-align:right">الأسئلة</h2>
+   ${s.q.map((q,i)=>`<p class="ws-p" style="font-size:17px"><b>${i+1}. ${esc(q[0])}</b><br>${q[1].map(o=>'○ '+esc(o)).join('&nbsp;&nbsp;&nbsp;')}</p>`).join('')}
+   <button class="btn" id="pr">🖨 اطبع ورقة العمل</button></div>`;
   $('#b').onclick=()=>read(s);$('#pr').onclick=()=>window.print();scrollTo(0,0);
 }
 function timingsFor(s){ if(!TIM)return null; const id=idOf.get(s); const v=st.voice==='F'?'F':'M'; return (TIM[v]&&TIM[v][id])||null }
@@ -204,18 +214,18 @@ async function playAudio(s){
   const url=await srcFor(id);
   const a=new Audio(url); AU=a; a.preservesPitch=true; a.playbackRate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;
   const lis=$('#lis');
-  a.onended=()=>{AU=null;lis.textContent='🔊 Listen again';curSpans.forEach(x=>x.classList.remove('on'))};
+  a.onended=()=>{AU=null;lis.textContent='🔊 استمع مرة أخرى';curSpans.forEach(x=>x.classList.remove('on'))};
   a.onerror=()=>{AU=null;ttsRead(s);};
   a.ontimeupdate=()=>highlight(a.currentTime);
   const p=a.play(); if(p&&p.catch)p.catch(()=>{if(AU===a){AU=null;ttsRead(s)}});
-  lis.textContent='⏸ Pause';
+  lis.textContent='⏸ إيقاف مؤقت';
 }
 function ttsRead(s){
-  stopAudio(); const lis=$('#lis'); lis.textContent='⏸ Pause';
+  stopAudio(); const lis=$('#lis'); lis.textContent='⏸ إيقاف مؤقت';
   const ps=[...app.querySelectorAll('#txt p')]; let i=0;
   const v=(st.voice==='F')?1.12:0.95;
   (function next(){
-    if(i>=ps.length){lis.textContent='🔊 Listen again';app.querySelectorAll('#txt p').forEach(p=>p.classList.remove('now'));return}
+    if(i>=ps.length){lis.textContent='🔊 استمع مرة أخرى';app.querySelectorAll('#txt p').forEach(p=>p.classList.remove('now'));return}
     app.querySelectorAll('#txt p').forEach(p=>p.classList.remove('now'));ps[i].classList.add('now');ps[i].scrollIntoView({block:'center',behavior:'smooth'});
     const sents=ps[i].textContent.match(/[^.!?]+[.!?]+["'”’]*|[^.!?]+$/g)||[ps[i].textContent];let k=0;
     (function one(){
@@ -236,7 +246,7 @@ function highlight(t){
   curSpans.forEach((sp,i)=>sp.classList.toggle('on',i===idx));
 }
 async function wordByWord(s,startNow){
-  stopAudio(); if(startNow){const lis=$('#lis');lis.textContent='🐢 Word by word'}
+  stopAudio(); if(startNow){const lis=$('#lis');lis.textContent='🐢 كلمة كلمة'}
   const id=idOf.get(s);
   const tm=timingsFor(s);
   const rate=playMode==='slow'?RATE_SLOW:RATE_DEFAULT;
@@ -275,13 +285,13 @@ function showMeaning(word){
   const w=word.toLowerCase().replace(/[^a-z']/g,''); if(!w)return;
   document.querySelectorAll('.pop').forEach(x=>x.remove());
   const pop=document.createElement('div'); pop.className='pop';
-  pop.innerHTML=`<b>${esc(word)}</b><small>looking up…</small>`; document.body.appendChild(pop);
+  pop.innerHTML=`<b>${esc(word)}</b><small>جارٍ البحث عن المعنى…</small>`; document.body.appendChild(pop);
   const done=(txt)=>{pop.innerHTML=`<b>${esc(word)}</b><small>${esc(txt)}</small>`; setTimeout(()=>{if(pop.parentNode)pop.remove()},7000)};
   if(GLOSS[w])return done(GLOSS[w]);
   fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w)).then(r=>r.json()).then(j=>{
     const m=j&&j[0]&&j[0].meanings&&j[0].meanings[0]&&j[0].meanings[0].definitions&&j[0].meanings[0].definitions[0];
-    done(m?m.definition:'No meaning found — listen and ask your teacher.');
-  }).catch(()=>done('No meaning found — listen and ask your teacher.'));
+    done(m?m.definition:'لم نجد معنى — استمع واسأل معلمك.');
+  }).catch(()=>done('لم نجد معنى — استمع واسأل معلمك.'));
   pop.onclick=()=>pop.remove();
 }
 
@@ -300,10 +310,10 @@ function qView(s,q,chosen,onPick){
 function feedback(q,chosen){
   if(chosen===undefined)return '';
   const right=q.o[chosen].c;
-  return `<div class="fb"><b>${right?'✅ Correct':'❌ Not quite'}</b>
+  return `<div class="fb"><b>${right?'✅ صحيح':'❌ ليس تماماً'}</b>
     <div class="why">${esc(q.q[3]||'')}</div>
     <div class="ref">“${esc(q.q[4]||'')}”</div>
-    ${right?'':'<button class="btn alt" id="showMe">Show me in the story 📖</button>'}</div>`;
+    ${right?'':'<button class="btn alt" id="showMe">أرني في القصة 📖</button>'}</div>`;
 }
 
 function quiz(s,fresh){
@@ -315,14 +325,14 @@ function quiz(s,fresh){
   if(P.i<0||P.i>=P.qs.length)P.i=0;
   (function show(){
     const i=P.i,q=P.qs[i];
-    app.innerHTML=`<button class="back" id="b">← Story</button><div class="story">
+    app.innerHTML=`<button class="back" id="b">القصة →</button><div class="story">
       <div class="bar"><i style="width:${(i/P.qs.length)*100}%"></i></div>
       <div class="ar">السؤال ${i+1} من ${P.qs.length} · اختر الإجابة الصحيحة</div>
       <div class="q">${i+1}. ${esc(q.q[0])}</div>
-      ${P.ans[i]===undefined&&q.q[3]?'<button class="btn alt" id="hint">💡 Hint</button><div id="hintbox"></div>':''}
+      ${P.ans[i]===undefined&&q.q[3]?'<button class="btn alt" id="hint">💡 تلميح</button><div id="hintbox"></div>':''}
       <div id="opts">${qView(s,q,P.ans[i])}</div>
       <div id="fb">${feedback(q,P.ans[i])}</div>
-      <button class="btn hide" id="nx">${i<P.qs.length-1?'Next →':'See my score ⭐'}</button></div>`;
+      <button class="btn hide" id="nx">${i<P.qs.length-1?'التالي ←':'اعرض نتيجتي ⭐'}</button></div>`;
     $('#b').onclick=()=>read(s);
     if($('#nx')&&P.ans[i]!==undefined)$('#nx').classList.remove('hide');
     app.querySelectorAll('#opts .opt').forEach(b=>b.onclick=()=>{
@@ -341,9 +351,9 @@ function quiz(s,fresh){
     if(st.best[k]===undefined||score>st.best[k])st.best[k]=score;save();
     const n=starsFor(score);
     app.innerHTML=`<div class="story res"><div class="big">${n===3?'🏆':n>=1?'🌟':'📘'}</div>
-      <h2>${score===tot?'Perfect! Amazing reading!':score>=tot-1?'Great job!':score>=Math.ceil(tot/2)?'Good try! Read again and improve.':'Keep going! Read the story again.'}</h2>
+      <h2 dir="rtl" style="text-align:center">${score===tot?'ممتاز! قراءة رائعة!':score>=tot-1?'أحسنت!':score>=Math.ceil(tot/2)?'محاولة جيدة! اقرأ مرة أخرى وتقدّم.':'واصل! اقرأ القصة مرة أخرى.'}</h2>
       <div class="sc">${score} / ${tot}</div><div style="font-size:30px;color:var(--gold)">${'★'.repeat(n)}${'☆'.repeat(3-n)}</div>
-      <button class="btn" id="r">Try again 🔁</button><button class="btn alt" id="h">More stories</button></div>`;
+      <button class="btn" id="r">حاول مرة أخرى 🔁</button><button class="btn alt" id="h">قصص أخرى</button></div>`;
     $('#r').onclick=()=>quiz(s,true);$('#h').onclick=home;scrollTo(0,0);
   }
 }
@@ -379,27 +389,27 @@ function tfPlay(g){
   const i=q.findIndex((x,k)=>a[k]===undefined);
   if(i<0)return tfEnd(g);
   const s=tfStat(g);
-  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story"><h2>✅ True or False? · Grade ${g}</h2>
-    <div class="meta">Question ${i+1} of ${q.length} · ${s.c} correct · ⭐ ${totalPts()}</div>
+  app.innerHTML=`<button class="back" id="b">رجوع →</button><div class="story"><h2 dir="rtl" style="text-align:right">✅ صح أم خطأ؟ · <span dir="ltr">${GRADE(g)}</span></h2>
+    <div class="meta">السؤال ${i+1} من ${q.length} · ${s.c} صحيحة · ⭐ ${totalPts()}</div>
     <div class="bar"><i style="width:${(s.n/q.length)*100}%"></i></div>
     <div class="ar">اختر صح أو خطأ</div><div class="tfs">${esc(q[i][0])}</div>
-    <div class="tfb"><button id="t1">✔ True</button><button id="t0">✘ False</button></div><div id="fb"></div></div>`;
+    <div class="tfb"><button id="t1">✔ صح</button><button id="t0">✘ خطأ</button></div><div id="fb"></div></div>`;
   $('#b').onclick=home;
   [1,0].forEach(v=>$('#t'+v).onclick=()=>{
     a[i]=v;saveTF();const right=v===q[i][1];
-    const mm=app.querySelector('.meta'); if(mm)mm.textContent='Question '+(i+1)+' of '+q.length+' · '+tfStat(g).c+' correct · ⭐ '+totalPts();
+    const mm=app.querySelector('.meta'); if(mm)mm.textContent='السؤال '+(i+1)+' من '+q.length+' · '+tfStat(g).c+' صحيحة · ⭐ '+totalPts();
     $('#t1').disabled=$('#t0').disabled=true;
     $('#t'+q[i][1]).classList.add('ok');if(!right)$('#t'+v).classList.add('no');
-    $('#fb').innerHTML=`<div class="tfm">${right?'✅ Correct! +1 ⭐':'❌ Not quite. The answer is '+(q[i][1]?'True':'False')+'.'}</div><button class="btn" id="nx">${i+1<q.length?'Next →':'See results'}</button>`;
+    $('#fb').innerHTML=`<div class="tfm">${right?'✅ صحيح! +1 ⭐':'❌ ليس تماماً. الإجابة الصحيحة: '+(q[i][1]?'صح':'خطأ')+'.'}</div><button class="btn" id="nx">${i+1<q.length?'التالي ←':'اعرض النتيجة'}</button>`;
     $('#nx').onclick=()=>tfPlay(g);
   });
   scrollTo(0,0);
 }
 function tfEnd(g){
   const s=tfStat(g);
-  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story res"><div class="big">🏆</div><h2>Grade ${g} · Finished!</h2>
-    <div class="sc">${s.c} / ${s.t} correct</div><div class="meta">${s.c} ⭐ points are in your total. Each question counts once.</div>
-    <button class="btn" id="rs">Start over</button></div>`;
+  app.innerHTML=`<button class="back" id="b">رجوع →</button><div class="story res"><div class="big">🏆</div><h2 dir="rtl" style="text-align:center"><span dir="ltr">${GRADE(g)}</span> · انتهيت!</h2>
+    <div class="sc">${s.c} / ${s.t} صحيحة</div><div class="meta">${s.c} ⭐ أُضيفت إلى مجموعك. كل سؤال يُحسب مرة واحدة.</div>
+    <button class="btn" id="rs">ابدأ من جديد</button></div>`;
   $('#b').onclick=home;$('#rs').onclick=()=>{TFS[g]={};saveTF();tfPlay(g)};scrollTo(0,0);
 }
 
@@ -407,16 +417,16 @@ function tfEnd(g){
 function dailyPlay(g,p,sc){
   const day=dayStr(),qs=dailyQs(g,day);p=p||0;sc=sc||0;
   if(p>=qs.length){DQ[day]=DQ[day]||{};if(DQ[day][g]===undefined)DQ[day][g]=sc;saveDQ();
-    app.innerHTML=`<button class="back" id="b">← Back</button><div class="story res"><div class="big">${sc>=4?'🏆':'👏'}</div><h2>Daily Quiz · Finished!</h2>
-      <div class="sc">${sc} / ${qs.length} correct</div><div class="meta">🔥 Streak: ${dailyStreak()} day${dailyStreak()===1?'':'s'}. Come back tomorrow!</div></div>`;
+    app.innerHTML=`<button class="back" id="b">رجوع →</button><div class="story res"><div class="big">${sc>=4?'🏆':'👏'}</div><h2 dir="rtl" style="text-align:center">الاختبار اليومي · انتهيت!</h2>
+      <div class="sc">${sc} / ${qs.length} correct</div><div class="meta">🔥 سلسلة الأيام: ${dailyStreak()}. عد غداً!</div></div>`;
     $('#b').onclick=home;scrollTo(0,0);return}
   const q=qs[p];
-  app.innerHTML=`<button class="back" id="b">← Back</button><div class="story">
+  app.innerHTML=`<button class="back" id="b">رجوع →</button><div class="story">
     <div class="bar"><i style="width:${(p/qs.length)*100}%"></i></div>
     <div class="ar">السؤال ${p+1} من ${qs.length} · الاختبار اليومي</div>
-    <div class="meta">From: ${esc(q.s.t)}</div>
+    <div class="meta">من قصة: <span dir="ltr">${esc(q.s.t)}</span></div>
     <div class="q">${p+1}. ${esc(q.q[0])}</div><div id="opts">${qView(null,q,undefined)}</div><div id="fb"></div>
-    <button class="btn hide" id="nx">${p<qs.length-1?'Next →':'See my score ⭐'}</button></div>`;
+    <button class="btn hide" id="nx">${p<qs.length-1?'التالي ←':'اعرض نتيجتي ⭐'}</button></div>`;
   $('#b').onclick=home;let got=sc;
   app.querySelectorAll('#opts .opt').forEach(b=>b.onclick=()=>{
     const kk=+b.dataset.k;if(q.o[kk].c)got++;
@@ -433,20 +443,20 @@ function weeklyPlay(g){
   (function show(i,score){
     if(i>=qs.length){
       const prev=WKQ[wi.wk]&&WKQ[wi.wk][g]; if(prev===undefined||score>prev){WKQ[wi.wk]=WKQ[wi.wk]||{};WKQ[wi.wk][g]=score;saveWK()}
-      app.innerHTML=`<button class="back" id="b">← Back</button><div class="story res"><div class="big">🏅</div>
-        <h2>Weekly Challenge · Done!</h2><div class="sc">${score} / ${qs.length}</div>
-        <div class="meta">🔥 Weekly streak: ${weekStreak()} week${weekStreak()===1?'':'s'}</div>
-        <button class="btn" id="cert">🎓 My certificate</button><button class="btn alt" id="b2">Back to stories</button></div>`;
+      app.innerHTML=`<button class="back" id="b">رجوع →</button><div class="story res"><div class="big">🏅</div>
+        <h2 dir="rtl" style="text-align:center">تحدي الأسبوع · انتهيت!</h2><div class="sc">${score} / ${qs.length}</div>
+        <div class="meta">🔥 سلسلة الأسابيع: ${weekStreak()}</div>
+        <button class="btn" id="cert">🎓 شهادتي</button><button class="btn alt" id="b2">العودة إلى القصص</button></div>`;
       $('#b').onclick=home;$('#b2').onclick=home;$('#cert').onclick=()=>certificate(g,score,qs.length);
       scrollTo(0,0);return;
     }
     const q=qs[i];
-    app.innerHTML=`<button class="back" id="b">← Back</button><div class="story">
+    app.innerHTML=`<button class="back" id="b">رجوع →</button><div class="story">
       <div class="bar"><i style="width:${(i/qs.length)*100}%"></i></div>
       <div class="ar">سؤال ${i+1} من ${qs.length} · تحدي الأسبوع</div>
-      <div class="meta">${esc(s.t)} · Week ${esc(wi.wk)}</div>
+      <div class="meta"><span dir="ltr">${esc(s.t)}</span> · الأسبوع <span dir="ltr">${esc(wi.wk)}</span></div>
       <div class="q">${i+1}. ${esc(q.q[0])}</div><div id="opts">${qView(null,q,undefined)}</div><div id="fb"></div>
-      <button class="btn hide" id="nx">${i<qs.length-1?'Next →':'Finish'}</button></div>`;
+      <button class="btn hide" id="nx">${i<qs.length-1?'التالي ←':'إنهاء'}</button></div>`;
     $('#b').onclick=home;let got=score;
     app.querySelectorAll('#opts .opt').forEach(b=>b.onclick=()=>{
       const kk=+b.dataset.k;if(q.o[kk].c)got++;
@@ -457,7 +467,7 @@ function weeklyPlay(g){
 }
 function certificate(g,score,total){
   const name=(st.name||'').trim();
-  if(!name){app.querySelector('.res').insertAdjacentHTML('beforeend','<div class="fb"><b>Write your name first</b><div class="why">Go back and write your name in English, then finish a weekly challenge.</div></div>');return}
+  if(!name){app.querySelector('.res').insertAdjacentHTML('beforeend','<div class="fb"><b>اكتب اسمك أولاً</b><div class="why" dir="rtl" style="text-align:right">ارجع واكتب اسمك بالإنجليزية، ثم أكمل تحدي الأسبوع.</div></div>');return}
   const c=document.createElement('canvas');c.id='cert';c.width=1200;c.height=820;
   const x=c.getContext('2d');
   const grd=x.createLinearGradient(0,0,1200,820);grd.addColorStop(0,'#0b1f3a');grd.addColorStop(1,'#153b64');
@@ -471,7 +481,7 @@ function certificate(g,score,total){
   x.fillStyle='#ffffff';x.font='bold 72px Trebuchet MS, Arial';x.fillText(name,600,395);
   x.fillStyle='#a9c1de';x.font='24px Trebuchet MS, Arial';
   x.fillText('for completing the Weekly Reading Challenge',600,455);
-  x.fillText('Grade '+g+'  ·  '+score+' / '+total+' correct',600,495);
+  x.fillText(GRADE(g)+'  ·  '+score+' / '+total+' correct',600,495);
   x.fillStyle='#e8c777';x.font='bold 26px Trebuchet MS, Arial';
   x.fillText('Weekly streak: '+weekStreak()+' week'+(weekStreak()===1?'':'s'),600,555);
   x.fillStyle='#a9c1de';x.font='20px Trebuchet MS, Arial';
@@ -481,7 +491,7 @@ function certificate(g,score,total){
   x.fillStyle='#a9c1de';x.font='18px Trebuchet MS, Arial';x.fillText('Fast English',600,772);
   const holder=document.createElement('div');holder.style.textAlign='center';
   holder.appendChild(c);
-  const a=document.createElement('a');a.textContent='⬇️ Save the certificate as a picture';a.className='btn';
+  const a=document.createElement('a');a.textContent='⬇️ احفظ الشهادة صورة';a.className='btn';
   a.download='Fast-Readers-Certificate-'+name.replace(/\s+/g,'-')+'.png';
   a.href=c.toDataURL('image/png');a.style.textAlign='center';
   const res=app.querySelector('.res');res.appendChild(holder);res.appendChild(a);
