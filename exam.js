@@ -345,6 +345,22 @@ function addSheetBtn(s){
   tools.appendChild(b);
 }
 
+/* The challenge tabs (True/False, daily, weekly) only changed the address in
+   app.js and never drew their screen, so those buttons did nothing. Finish the
+   job here, after the app's own handler has run. */
+document.addEventListener('click',function(e){
+  var el=e.target&&e.target.closest?e.target.closest('[data-t],#tfgo,#dqgo,#wkgo'):null;
+  if(!el)return;
+  var tab=el.getAttribute?el.getAttribute('data-t'):null;
+  setTimeout(function(){
+    try{
+      if(tab==='tf'||el.id==='tfgo')tfPlay(st.grade);
+      else if(tab==='daily'||el.id==='dqgo')dailyPlay(st.grade);
+      else if(tab==='week'||el.id==='wkgo')weeklyPlay(st.grade);
+    }catch(err){}
+  },0);
+});
+
 /* hash routes for the two new screens (back/forward + shared links) */
 function myRoute(){
   var h=location.hash||'';
