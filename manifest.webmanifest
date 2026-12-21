@@ -1,7 +1,7 @@
 {
   "background_color": "#eaf0fa",
-  "description": "Graded English reading practice with Mr. Mahmoud Fouad. Sample stories — قصص تجريبية.",
-  "dir": "ltr",
+  "description": "قصص قراءة إنجليزية متدرجة من المستوى 1 إلى 12 مع أسئلة ونجوم وصوتيات — Fast English مع مستر محمود فؤاد.",
+  "dir": "rtl",
   "display": "standalone",
   "icons": [
     {
@@ -11,7 +11,7 @@
       "type": "image/svg+xml"
     }
   ],
-  "lang": "en",
+  "lang": "ar",
   "name": "Fast Readers — Fast English",
   "scope": "./",
   "short_name": "Fast Readers",
