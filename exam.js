@@ -292,7 +292,7 @@ function renderSheet(s){
     '<div class="sh-keys">'+keys+'</div>'+
     '<div class="meta" dir="rtl" style="margin-top:10px">Fast Readers · '+GRADE(s.g)+' · مستر محمود فؤاد</div></div>'+
     '<label class="sh-tgl"><input type="checkbox" id="keysep" checked> المفتاح في صفحة منفصلة</label>'+
-    '<button class="btn" id="pr">🖨 اطبع / احفظ PDF</button>'+
+    '<button class="btn" id="pr"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-inline-end:6px" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>اطبع / احفظ PDF</button>'+
     '<button class="btn alt" id="back2">رجوع للقصة</button>';
   document.getElementById('b').onclick=function(){read(s)};
   document.getElementById('back2').onclick=function(){read(s)};
