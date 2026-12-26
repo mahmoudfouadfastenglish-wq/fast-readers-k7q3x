@@ -1,8 +1,8 @@
-// Fast Readers service worker — v19.
+// Fast Readers service worker — v20.
 // Navigation is network-first. Redirected responses and anything that is not a
 // clean same-origin 200 are NEVER written to the cache (a cached 308/redirect
 // served to a navigation is what breaks the app with ERR_FAILED).
-const CACHE = "fast-readers-v19-nav-network-first";
+const CACHE = "fast-readers-v20-nav-network-first";
 const SHELL = "./";
 
 self.addEventListener("install", e => {

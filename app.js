@@ -9,7 +9,7 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const byGrade=g=>S.filter(x=>x.g===g);
 /* Reading progress stays on this device. */
 /* Levels (approved 2026-12-13): label + approximate age in one place */
-const GRADE=g=>'Level '+g;
+const GRADE=g=>'Level '+g+' · Grade '+g;
 const AGE={1:'حوالي 6 سنوات',2:'حوالي 7–8 سنوات',3:'حوالي 9 سنوات',4:'حوالي 10 سنوات',5:'حوالي 11 سنة',6:'حوالي 12 سنة',7:'حوالي 13 سنة',8:'حوالي 14 سنة',9:'حوالي 15 سنة',10:'حوالي 16 سنة',11:'حوالي 17 سنة',12:'17+ سنة'};
 /* ===== Levels 1-2 (Jolly Phonics) and 11-12 (advanced) — original content ===== */
 const NEW_STORIES=[
@@ -199,7 +199,8 @@ function home(){
   app.innerHTML=`<div class="hello"><div><b>مرحباً أيها القارئ! 👋</b><br><small>${st.name?'أهلاً بعودتك، '+esc(st.name):'اختر مستواك وابدأ القراءة'}</small></div><span class="stars" aria-label="نجومك">⭐ ${totalPts()}</span></div>
   <div class="togglebar"><span class="cur">👤 ${readerName(PR.cur)}</span><button type="button" class="tgl" id="profTgl" aria-expanded="${profOpen}" aria-controls="profPanel">تغيير القارئ <span class="chev" aria-hidden="true">▾</span></button></div>
   <div class="prof ${profOpen?'open':''}" id="profPanel" aria-label="ملفات القرّاء">${[0,1,2,3].map(i=>`<button data-pr="${i}" class="${i===PR.cur?'on':''}" aria-pressed="${i===PR.cur}">${i===PR.cur?'✓ ':''}${readerName(i)}</button>`).join('')}</div>
-  <div class="rowscroll grades" role="group" aria-label="اختر المستوى">${[1,2,3,4,5,6,7,8,9,10,11,12].map(g=>`<button class="chip lvl ${g===st.grade?'on':''}" data-g="${g}" aria-pressed="${g===st.grade}"><span dir="ltr">${GRADE(g)}</span><small>${AGE[g]}</small></button>`).join('')}</div>
+  <div class="meta" dir="rtl" style="text-align:center;margin:6px 0">اختر صفك الدراسي: المستوى = الصف الدراسي (Level 3 = الصف الثالث، وهكذا حتى Level 12 = الصف الثاني عشر). المستويات 3–10 فيها 21 قصة لكل مستوى، والمستويات 1 و2 و11 و12 فيها 3 قصص تأسيسية وتحدٍّ لكل مستوى — 180 قصة في المجموع.</div>
+  <div class="rowscroll grades" role="group" aria-label="اختر المستوى">${[1,2,3,4,5,6,7,8,9,10,11,12].map(g=>`<button class="chip lvl ${g===st.grade?'on':''}" data-g="${g}" aria-pressed="${g===st.grade}"><span dir="ltr">${GRADE(g)}</span><small>${AGE[g]}</small><small>${byGrade(g).length} قصة</small></button>`).join('')}</div>
   <div class="rowscroll actrow">
     <button class="chip ${tab==='read'?'on':''}" data-t="read">📖 القصص</button>
     <button type="button" class="tgl" id="chalTgl" aria-expanded="${chalOpen}" aria-controls="chalPanel">🏅 تحديات <span class="chev" aria-hidden="true">▾</span></button>
@@ -278,7 +279,7 @@ async function srcFor(id){
   const key=(v==='F'?'f-':'')+id;
   if(window.AUDIO_B64&&window.AUDIO_B64[key])return b64ToUrl(key);
   const m=id.match(/^read-g(\d+)-/);
-  if(m){ await loadScriptOnce('aud/g'+m[1]+'.js'); if(window.AUDIO_B64&&window.AUDIO_B64[key])return b64ToUrl(key); }
+  if(m){ await loadScriptOnce('aud/g'+m[1]+'.js'); if(window.AUDIO_B64&&window.AUDIO_B64[key])return b64ToUrl(key); if(v==='F'){ await loadScriptOnce('aud/fg'+m[1]+'.js'); if(window.AUDIO_B64&&window.AUDIO_B64[key])return b64ToUrl(key); } }
   return AUD()+(v==='F'?'f-':'')+id+'.mp3';
 }
 
