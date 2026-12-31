@@ -66,4 +66,5 @@
   add.forEach(function(s){window.STORIES.push(s)});
   var h=location.hash||'';
   if(!h||/^#\/g\d+(\/read)?$/.test(h)){try{home()}catch(e){}}
+  else if(/^#\/g\d+\/story\//.test(h)){try{CUR='';route()}catch(e){}}
 })();
