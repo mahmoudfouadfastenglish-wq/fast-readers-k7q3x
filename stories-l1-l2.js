@@ -64,7 +64,15 @@
   ["What do plants need?",["Water and sun","Milk and bread","Water and mud"],0,"Plants need water and sun.","Plants need water and sun"]]}
   ];
   add.forEach(function(s){window.STORIES.push(s)});
-  var h=location.hash||'';
-  if(!h||/^#\/g\d+(\/read)?$/.test(h)){try{home()}catch(e){}}
-  else if(/^#\/g\d+\/story\//.test(h)){try{CUR='';route()}catch(e){}}
+  var want=window.__frHash||'';
+  var m=want.match(/^#\/g(\d+)\/story\/(.+)$/);
+  if(m){
+    var g=+m[1], t=decodeURIComponent(m[2]), s=null;
+    try{s=byGrade(g).filter(function(x){return x.t===t})[0]}catch(e){}
+    if(s){try{CUR='';history.replaceState(null,'',want);route()}catch(e){}}
+    else{try{home()}catch(e){}}
+  } else {
+    var h=location.hash||'';
+    if(!h||/^#\/g\d+(\/read)?$/.test(h)){try{home()}catch(e){}}
+  }
 })();
