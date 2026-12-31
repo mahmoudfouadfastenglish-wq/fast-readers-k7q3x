@@ -4,7 +4,8 @@
 (function(){
 'use strict';
 
-var EXK='fr_exam_v1', MINS=20, MAXS=5;
+var EXK='fr_exam_v1', MINS=20, MAXS=5, MAXS_LOW=3;
+function maxFor(g){return g<=2?MAXS_LOW:MAXS}
 var EX=null;
 try{EX=JSON.parse(localStorage.getItem(EXK)||'null')}catch(e){EX=null}
 function saveEX(){try{localStorage.setItem(EXK,JSON.stringify(EX))}catch(e){}}
@@ -92,13 +93,13 @@ function intro(g){
   st.grade=g;save();
   var running=EX&&!EX.done&&EX.g===g&&Date.now()<EX.ends;
   var last=(EX&&EX.done&&EX.g===g)?EX:null;
-  var list=byGrade(g),n=Math.min(MAXS,list.length);
+  var list=byGrade(g),n=Math.min(maxFor(g),list.length);
   var chips=[1,2,3,4,5,6,7,8,9,10,11,12].map(function(x){
     return '<button class="chip lvl '+(x===g?'on':'')+'" data-g="'+x+'" aria-pressed="'+(x===g)+'"><span dir="ltr">'+GRADE(x)+'</span><small>'+AGE[x]+'</small></button>';
   }).join('');
   app.innerHTML='<button class="back" id="b">رجوع →</button><div class="story">'+
     '<h2 dir="rtl" style="text-align:right">🎯 وضع الامتحان</h2>'+
-    '<div class="meta" dir="rtl">امتحان قصير زي الحصة: '+(n===MAXS?'٥ قصص':n+' قصص')+' عشوائية من مستواك · '+MINS+' دقيقة · نتيجة من كام ونسبة في الآخر، وبعدها شرح كل غلط بجملة من القصة.</div>'+
+    '<div class="meta" dir="rtl">امتحان قصير زي الحصة: '+(n===5?'٥ قصص':n===3?'٣ قصص':n+' قصص')+' عشوائية من مستواك · '+MINS+' دقيقة · نتيجة من كام ونسبة في الآخر، وبعدها شرح كل غلط بجملة من القصة.</div>'+
     '<div class="rowscroll grades" role="group" aria-label="اختر المستوى">'+chips+'</div>'+
     '<div class="meta" dir="rtl">المستوى المختار: <b dir="ltr">'+GRADE(g)+'</b> · '+list.length+' قصة متاحة · '+(running?'فيه امتحان شغّال لسه بوقته':'')+'</div>'+
     (running?'<button class="btn" id="go">كمّل الامتحان ⏱</button>':'<button class="btn" id="go">ابدأ الامتحان ▶</button>')+
@@ -118,7 +119,7 @@ function intro(g){
 /* ================= exam: start ================= */
 function startExam(g){
   styleOnce();
-  var pool=byGrade(g).slice(),n=Math.min(MAXS,pool.length);
+  var pool=byGrade(g).slice(),n=Math.min(maxFor(g),pool.length);
   if(!n){alert('مفيش قصص لهذا المستوى');return}
   var picked=shuffle(pool).slice(0,n);
   var now=Date.now();
@@ -321,7 +322,7 @@ function addExamCard(){
   d.type='button';d.className='tfcard exgo';d.id='exgo';
   d.setAttribute('aria-label','وضع الامتحان');
   d.innerHTML='<div class="emo">🎯</div><div><h3>وضع الامتحان · <span dir="ltr">'+GRADE(g)+'</span></h3>'+
-    '<small>'+(running?'امتحان شغّال دلوقتي — اضغط تكمّل الوقت':'٥ قصص عشوائية · '+MINS+' دقيقة · نتيجة من كام ونسبة')+'</small>'+
+    '<small>'+(running?'امتحان شغّال دلوقتي — اضغط تكمّل الوقت':(maxFor(g)===3?'٣ قصص':'٥ قصص')+' عشوائية · '+MINS+' دقيقة · نتيجة من كام ونسبة')+'</small>'+
     '<small>'+(last?('آخر نتيجة: '+last.score+'/'+last.tot+' · '+Math.round(last.score/last.tot*100)+'%'):'وبعد النتيجة: شرح كل غلط بجملة من القصة')+'</small></div>';
   d.onclick=function(){
     if(running&&EX.g===g){setHash('#/g'+g+'/exam');renderExam()}
